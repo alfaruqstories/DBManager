@@ -68,7 +68,12 @@ if 'detected_dbs' not in st.session_state:
 conn_file = f"{BASE_DIR}/Connections/connections.json"
 if os.path.exists(conn_file):
     with open(conn_file, 'r') as f:
-        st.session_state.connections = json.load(f)
+        loaded = json.load(f)
+        if loaded:
+            st.session_state.connections = loaded
+            # Auto-select first connection if none selected
+            if not st.session_state.active_conn and loaded:
+                st.session_state.active_conn = loaded[0]
 
 def save_connections():
     with open(conn_file, 'w') as f:
