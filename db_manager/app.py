@@ -4,10 +4,16 @@ DB Manager - Universal Database Management
 Phase 1: Multi-DB Support with Auto-Detection
 """
 
+import sys
+import os
+
+# Add project root to path
+project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if project_root not in sys.path:
+    sys.path.insert(0, project_root)
+
 import streamlit as st
 import subprocess
-import os
-import json
 from datetime import datetime
 
 # Import database modules
