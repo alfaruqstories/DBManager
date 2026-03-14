@@ -6,6 +6,7 @@ Phase 1: Multi-DB Support with Auto-Detection
 
 import sys
 import os
+import json
 
 # Add project root to path
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
