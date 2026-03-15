@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DB Manager</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- =====================================================================
+     App Shell
+     ===================================================================== -->
+<div class="app-shell">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <span class="app-logo">DB Manager</span>
+      <button class="icon-btn" id="settings-btn" title="Settings" aria-label="Settings">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="connections-section">
+      <div class="connections-header">
+        <span class="connections-label" id="connections-label">CONNECTIONS</span>
+        <button class="icon-btn add-btn" id="new-conn-btn" title="New connection" aria-label="Add connection">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="search-box">
+        <svg class="search-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input type="text" id="conn-search" placeholder="Search connections…" aria-label="Search connections" />
+      </div>
+
+      <div id="connection-tree" role="tree" aria-label="Connection tree"></div>
+    </div>
+  </aside>
+
+  <!-- Main content area -->
+  <main class="main-content">
+    <div id="content-area"></div>
+  </main>
+
+</div><!-- /.app-shell -->
+
+
+<!-- =================================================================
+     New Connection Modal
+     ================================================================= -->
+<div id="new-conn-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="new-conn-title">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 class="modal-title" id="new-conn-title">New Connection</h2>
+      <button class="icon-btn modal-close" data-close="new-conn-modal" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label" for="conn-type-select">Database Type</label>
+        <select id="conn-type-select" class="form-select"></select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="conn-uri-input">URI / Connection String</label>
+        <textarea id="conn-uri-input" class="form-textarea" rows="3" placeholder="mongodb://localhost:27017/" spellcheck="false"></textarea>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="conn-name-input">Connection Name</label>
+        <input type="text" id="conn-name-input" class="form-input" placeholder="My Database" />
+      </div>
+
+      <div id="test-result-area" class="test-result-area" hidden></div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary" data-close="new-conn-modal">Cancel</button>
+      <button class="btn btn-ghost" id="test-conn-btn">Test</button>
+      <button class="btn btn-primary" id="save-conn-btn">Save &amp; Connect</button>
+    </div>
+  </div>
+</div>
+
+<!-- =================================================================
+     Edit Connection Modal
+     ================================================================= -->
+<div id="edit-conn-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="edit-conn-title">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 class="modal-title" id="edit-conn-title">Edit Connection</h2>
+      <button class="icon-btn modal-close" data-close="edit-conn-modal" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <input type="hidden" id="edit-conn-id" />
+      <div class="form-group">
+        <label class="form-label" for="edit-conn-name">Connection Name</label>
+        <input type="text" id="edit-conn-name" class="form-input" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="edit-conn-uri">URI / Connection String</label>
+        <textarea id="edit-conn-uri" class="form-textarea" rows="3" spellcheck="false"></textarea>
+      </div>
+      <div id="edit-test-result-area" class="test-result-area" hidden></div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary" data-close="edit-conn-modal">Cancel</button>
+      <button class="btn btn-ghost" id="edit-test-btn">Test</button>
+      <button class="btn btn-primary" id="edit-save-btn">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- =================================================================
+     Settings Modal
+     ================================================================= -->
+<div id="settings-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 class="modal-title" id="settings-title">Settings</h2>
+      <button class="icon-btn modal-close" data-close="settings-modal" aria-label="Close">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <h3 class="settings-section-title">AI Configuration</h3>
+      <p class="settings-hint">Connect to OpenAI or any compatible endpoint (Ollama, LM Studio, etc.)</p>
+
+      <div class="form-group">
+        <label class="form-label" for="ai-endpoint">API Endpoint URL</label>
+        <input type="url" id="ai-endpoint" class="form-input" placeholder="https://api.openai.com/v1" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="ai-key">API Key</label>
+        <input type="password" id="ai-key" class="form-input" placeholder="sk-… (leave blank to keep existing)" />
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="ai-model">Model</label>
+        <input type="text" id="ai-model" class="form-input" placeholder="gpt-4o" />
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary" data-close="settings-modal">Cancel</button>
+      <button class="btn btn-primary" id="save-settings-btn">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- =================================================================
+     Confirm Dialog
+     ================================================================= -->
+<div id="confirm-dialog" class="modal-overlay" hidden role="alertdialog" aria-modal="true" aria-labelledby="confirm-message">
+  <div class="modal-card modal-card--sm">
+    <div class="modal-body">
+      <p id="confirm-message" class="confirm-message"></p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="confirm-cancel-btn">Cancel</button>
+      <button class="btn btn-danger" id="confirm-ok-btn">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div id="toast-container" aria-live="polite" aria-atomic="false"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
