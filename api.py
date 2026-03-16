@@ -265,6 +265,14 @@ class API:
     # Local auto-detection
     # ------------------------------------------------------------------
 
+    def get_db_types(self) -> Dict:
+        """Return full SUPPORTED_DATABASES catalogue for UI dropdowns."""
+        try:
+            from db.connection import SUPPORTED_DATABASES
+            return _ok(SUPPORTED_DATABASES)
+        except Exception as e:
+            return _err(str(e))
+
     def scan_local(self) -> Dict:
         """Scan localhost for running databases + local SQLite files."""
         try:

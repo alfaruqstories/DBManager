@@ -62,34 +62,21 @@ const DB_ICON_LABEL = {
   redis: 'RE',
 };
 
-// All databases list for dropdown (flat, minimal)
-const ALL_DB_OPTIONS = [
-  { id: 'mongodb',    name: 'MongoDB' },
-  { id: 'postgresql', name: 'PostgreSQL' },
-  { id: 'mysql',      name: 'MySQL' },
-  { id: 'mariadb',    name: 'MariaDB' },
-  { id: 'sqlite',     name: 'SQLite' },
-  { id: 'redis',      name: 'Redis' },
-  { id: 'cassandra',  name: 'Cassandra' },
-  { id: 'elasticsearch', name: 'Elasticsearch' },
-  { id: 'oracle',     name: 'Oracle' },
-  { id: 'sqlserver',  name: 'SQL Server' },
-  { id: 'snowflake',  name: 'Snowflake' },
-  { id: 'bigquery',   name: 'BigQuery' },
-  { id: 'duckdb',     name: 'DuckDB' },
-  { id: 'clickhouse', name: 'ClickHouse' },
-];
+// DB type catalogue — loaded from Python on init via get_db_types()
+// Keyed by category: { nosql: [...], relational_major: [...], ... }
+// Each entry: { id, name, icon, placeholder }
+let DB_CATALOGUE = {};        // category -> entries
+let ALL_DB_OPTIONS = [];      // flat list for dropdowns
+let URI_PLACEHOLDERS = {};    // id -> placeholder string
 
-// Default URI placeholders per type
-const URI_PLACEHOLDERS = {
-  mongodb:    'mongodb://localhost:27017/',
-  postgresql: 'postgresql://user:pass@localhost:5432/dbname',
-  mysql:      'mysql+mysqlconnector://user:pass@localhost:3306/dbname',
-  mariadb:    'mariadb+mariadbconnector://user:pass@localhost:3306/dbname',
-  sqlite:     '/path/to/database.db',
-  redis:      'redis://localhost:6379',
-  default:    'connection-uri-here',
-};
+function loadDbCatalogue(catalogue) {
+  DB_CATALOGUE = catalogue;
+  ALL_DB_OPTIONS = Object.values(catalogue).flat();
+  URI_PLACEHOLDERS = {};
+  ALL_DB_OPTIONS.forEach(db => {
+    URI_PLACEHOLDERS[db.id] = db.placeholder || '';
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Mock API (used when not running inside PyWebView)
@@ -107,6 +94,17 @@ const mockAPI = {
   get_documents:          async () => ({ success: true, data: { documents: [], total: 0, limit: 50, offset: 0 } }),
   get_schema:             async () => ({ success: true, data: [] }),
   get_stats:              async () => ({ success: true, data: { count: 0, schema: [] } }),
+  get_db_types:           async () => ({ success: true, data: {
+    nosql: [
+      { id: 'mongodb', name: 'MongoDB', icon: '🍃', placeholder: 'mongodb://localhost:27017' },
+      { id: 'redis',   name: 'Redis',   icon: '🔴', placeholder: 'redis://localhost:6379' },
+    ],
+    relational_major: [
+      { id: 'postgresql', name: 'PostgreSQL', icon: '🐘', placeholder: 'postgresql://user:pass@localhost:5432/db' },
+      { id: 'mysql',      name: 'MySQL',      icon: '🐬', placeholder: 'mysql+mysqlconnector://user:pass@localhost:3306/db' },
+      { id: 'sqlite',     name: 'SQLite',     icon: '📄', placeholder: '/path/to/database.db' },
+    ],
+  }}),
   scan_local:             async () => ({ success: true, data: [] }),
   get_ai_config:          async () => ({ success: true, data: { endpoint: '', model: 'gpt-4o', has_key: false } }),
   save_ai_config:         async () => ({ success: true, data: true }),
@@ -136,6 +134,10 @@ async function pyapi(method, ...args) {
 async function init() {
   // Wire up static event listeners
   bindStaticEvents();
+
+  // Load DB type catalogue from Python (51 databases)
+  const typesRes = await pyapi('get_db_types');
+  if (typesRes.success) loadDbCatalogue(typesRes.data);
 
   // Load connections
   await loadConnections();
@@ -908,10 +910,17 @@ function bindBackupEvents() {
 // New Connection Modal
 // ---------------------------------------------------------------------------
 function openNewConnectionModal() {
-  // Populate DB type dropdown
+  // Populate DB type dropdown grouped by category
   const sel = document.getElementById('conn-type-select');
-  sel.innerHTML = ALL_DB_OPTIONS.map(db =>
-    `<option value="${escapeAttr(db.id)}">${escapeHtml(db.name)}</option>`
+  const CATEGORY_LABELS = {
+    nosql: 'NoSQL', relational_major: 'Relational', relational_cloud: 'Cloud',
+    relational_other: 'Other SQL', analytical: 'Analytical',
+    timeseries: 'Time Series', embedded: 'Embedded',
+  };
+  sel.innerHTML = Object.entries(DB_CATALOGUE).map(([cat, dbs]) =>
+    `<optgroup label="${CATEGORY_LABELS[cat] || cat}">` +
+    dbs.map(db => `<option value="${escapeAttr(db.id)}">${escapeHtml(db.icon || '')} ${escapeHtml(db.name)}</option>`).join('') +
+    `</optgroup>`
   ).join('');
 
   // Set default URI placeholder

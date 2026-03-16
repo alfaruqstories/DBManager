@@ -259,7 +259,8 @@ class SQLConnection(DatabaseConnection):
 class ConnectionFactory:
     """Create the right DatabaseConnection subclass for a given db_type."""
 
-    MONGO_TYPES = {"mongodb", "mongo"}
+    # These all speak the MongoDB wire protocol
+    MONGO_TYPES = {"mongodb", "mongo", "cosmosdb"}
 
     @staticmethod
     def create(db_type: str, uri: str) -> DatabaseConnection:
@@ -404,34 +405,77 @@ class DatabaseDetector:
 # ---------------------------------------------------------------------------
 
 SUPPORTED_DATABASES = {
+    # ── NoSQL ──────────────────────────────────────────────────────────────
     "nosql": [
-        {"id": "mongodb", "name": "MongoDB", "icon": "M"},
-        {"id": "redis", "name": "Redis", "icon": "R"},
-        {"id": "cassandra", "name": "Cassandra", "icon": "C"},
-        {"id": "elasticsearch", "name": "Elasticsearch", "icon": "E"},
-        {"id": "couchdb", "name": "CouchDB", "icon": "C"},
-        {"id": "dynamodb", "name": "DynamoDB", "icon": "D"},
+        {"id": "mongodb",       "name": "MongoDB",          "icon": "🍃", "driver": "pymongo",              "placeholder": "mongodb://localhost:27017"},
+        {"id": "cosmosdb",      "name": "Azure Cosmos DB",  "icon": "🌐", "driver": "pymongo",              "placeholder": "mongodb://account.mongo.cosmos.azure.com:10255"},
+        {"id": "redis",         "name": "Redis",            "icon": "🔴", "driver": "redis",                "placeholder": "redis://localhost:6379"},
+        {"id": "cassandra",     "name": "Cassandra",        "icon": "🔮", "driver": "cassandra-driver",     "placeholder": "cassandra://localhost:9042"},
+        {"id": "elasticsearch", "name": "Elasticsearch",   "icon": "🔍", "driver": "elasticsearch",        "placeholder": "http://localhost:9200"},
+        {"id": "couchdb",       "name": "CouchDB",          "icon": "🛋️", "driver": "couchdb",              "placeholder": "http://admin:pass@localhost:5984"},
+        {"id": "couchbase",     "name": "Couchbase",        "icon": "🪣", "driver": "couchbase",            "placeholder": "couchbase://localhost"},
+        {"id": "dynamodb",      "name": "DynamoDB",         "icon": "📦", "driver": "boto3",                "placeholder": "dynamodb://us-east-1"},
+        {"id": "hbase",         "name": "HBase",            "icon": "🗃️", "driver": "happybase",            "placeholder": "hbase://localhost:9090"},
+        {"id": "neo4j",         "name": "Neo4j",            "icon": "🔴", "driver": "neo4j",                "placeholder": "bolt://localhost:7687"},
     ],
-    "relational": [
-        {"id": "postgresql", "name": "PostgreSQL", "icon": "P"},
-        {"id": "mysql", "name": "MySQL", "icon": "M"},
-        {"id": "mariadb", "name": "MariaDB", "icon": "M"},
-        {"id": "sqlite", "name": "SQLite", "icon": "S"},
-        {"id": "oracle", "name": "Oracle", "icon": "O"},
-        {"id": "sqlserver", "name": "SQL Server", "icon": "S"},
-        {"id": "db2", "name": "IBM DB2", "icon": "D"},
+    # ── Relational — Major ─────────────────────────────────────────────────
+    "relational_major": [
+        {"id": "postgresql",    "name": "PostgreSQL",       "icon": "🐘", "driver": "psycopg2",             "placeholder": "postgresql://user:pass@localhost:5432/db"},
+        {"id": "mysql",         "name": "MySQL",            "icon": "🐬", "driver": "mysql-connector",      "placeholder": "mysql+mysqlconnector://user:pass@localhost:3306/db"},
+        {"id": "mariadb",       "name": "MariaDB",          "icon": "🐬", "driver": "mysql-connector",      "placeholder": "mysql+mysqlconnector://user:pass@localhost:3306/db"},
+        {"id": "sqlite",        "name": "SQLite",           "icon": "📄", "driver": "built-in",             "placeholder": "/path/to/database.db"},
+        {"id": "oracle",        "name": "Oracle",           "icon": "🏢", "driver": "cx_Oracle",            "placeholder": "oracle+cx_oracle://user:pass@localhost:1521/orcl"},
+        {"id": "sqlserver",     "name": "SQL Server",       "icon": "🔷", "driver": "pyodbc",               "placeholder": "mssql+pyodbc://user:pass@localhost/db?driver=ODBC+Driver+17"},
+        {"id": "db2",           "name": "IBM DB2",          "icon": "💙", "driver": "ibm_db",               "placeholder": "db2+ibm_db://user:pass@localhost:50000/db"},
     ],
-    "cloud": [
-        {"id": "snowflake", "name": "Snowflake", "icon": "S"},
-        {"id": "bigquery", "name": "BigQuery", "icon": "B"},
-        {"id": "redshift", "name": "Redshift", "icon": "R"},
-        {"id": "azure-sql", "name": "Azure SQL", "icon": "A"},
+    # ── Relational — Cloud ─────────────────────────────────────────────────
+    "relational_cloud": [
+        {"id": "snowflake",     "name": "Snowflake",        "icon": "❄️", "driver": "snowflake-connector",  "placeholder": "snowflake://user:pass@account/db"},
+        {"id": "bigquery",      "name": "Google BigQuery",  "icon": "🔵", "driver": "bigquery",             "placeholder": "bigquery://project/dataset"},
+        {"id": "redshift",      "name": "Amazon Redshift",  "icon": "🔴", "driver": "psycopg2",             "placeholder": "redshift+psycopg2://user:pass@host:5439/db"},
+        {"id": "aurora",        "name": "Amazon Aurora",    "icon": "🌟", "driver": "pymysql",              "placeholder": "mysql+pymysql://user:pass@cluster.us-east-1.rds.amazonaws.com/db"},
+        {"id": "azure-sql",     "name": "Azure SQL",        "icon": "🟦", "driver": "pyodbc",               "placeholder": "mssql+pyodbc://user:pass@server.database.windows.net/db"},
+        {"id": "cloudsql",      "name": "Google Cloud SQL", "icon": "☁️", "driver": "pymysql",              "placeholder": "mysql+pymysql://user:pass@/db?unix_socket=/cloudsql/project:region:instance"},
+        {"id": "supabase",      "name": "Supabase",         "icon": "⚡", "driver": "psycopg2",             "placeholder": "postgresql://postgres:pass@db.project.supabase.co:5432/postgres"},
+        {"id": "neon",          "name": "Neon",             "icon": "🌿", "driver": "psycopg2",             "placeholder": "postgresql://user:pass@ep-xxx.us-east-1.aws.neon.tech/neondb"},
+        {"id": "planetscale",   "name": "PlanetScale",      "icon": "🪐", "driver": "pymysql",              "placeholder": "mysql+pymysql://user:pass@host.aws.connect.psdb.cloud/db?ssl_ca=..."},
+        {"id": "tidb",          "name": "TiDB",             "icon": "🏺", "driver": "pymysql",              "placeholder": "mysql+pymysql://user:pass@gateway.tidbcloud.com:4000/db"},
     ],
+    # ── Relational — Other ─────────────────────────────────────────────────
+    "relational_other": [
+        {"id": "cockroachdb",   "name": "CockroachDB",      "icon": "🪳", "driver": "psycopg2",             "placeholder": "cockroachdb://user:pass@localhost:26257/db"},
+        {"id": "yugabytedb",    "name": "YugabyteDB",       "icon": "🌍", "driver": "psycopg2",             "placeholder": "postgresql://yugabyte:pass@localhost:5433/yugabyte"},
+        {"id": "firebird",      "name": "Firebird",         "icon": "🔥", "driver": "fdb",                  "placeholder": "firebird+fdb://user:pass@localhost/db"},
+        {"id": "informix",      "name": "Informix",         "icon": "ℹ️", "driver": "ibm_db",               "placeholder": "informix+ibm_db://user:pass@localhost:9088/db"},
+        {"id": "sybase",        "name": "Sybase ASE",       "icon": "🔶", "driver": "pyodbc",               "placeholder": "sybase+pyodbc://user:pass@server/db"},
+        {"id": "h2",            "name": "H2 Database",      "icon": "🅗",  "driver": "jaydebeapi",           "placeholder": "h2://localhost/~/test"},
+        {"id": "derby",         "name": "Apache Derby",     "icon": "🦆", "driver": "jaydebeapi",           "placeholder": "derby://localhost:1527/db"},
+        {"id": "singlestore",   "name": "SingleStore",      "icon": "🟡", "driver": "pymysql",              "placeholder": "mysql+pymysql://user:pass@svc-xxx.svc.singlestore.com:3306/db"},
+    ],
+    # ── Analytical ─────────────────────────────────────────────────────────
     "analytical": [
-        {"id": "duckdb", "name": "DuckDB", "icon": "D"},
-        {"id": "clickhouse", "name": "ClickHouse", "icon": "C"},
-        {"id": "vertica", "name": "Vertica", "icon": "V"},
-        {"id": "trino", "name": "Trino", "icon": "T"},
+        {"id": "clickhouse",    "name": "ClickHouse",       "icon": "🖱️", "driver": "clickhouse-driver",    "placeholder": "clickhouse+native://user:pass@localhost:9000/db"},
+        {"id": "duckdb",        "name": "DuckDB",           "icon": "🦆", "driver": "duckdb",               "placeholder": "/path/to/file.duckdb"},
+        {"id": "vertica",       "name": "Vertica",          "icon": "📈", "driver": "vertica-python",       "placeholder": "vertica+vertica_python://user:pass@localhost:5433/db"},
+        {"id": "teradata",      "name": "Teradata",         "icon": "🎯", "driver": "teradatasql",          "placeholder": "teradatasql://user:pass@localhost/db"},
+        {"id": "greenplum",     "name": "Greenplum",        "icon": "🟢", "driver": "psycopg2",             "placeholder": "postgresql://user:pass@localhost:5432/db"},
+        {"id": "trino",         "name": "Trino",            "icon": "🔺", "driver": "trino",                "placeholder": "trino://user@localhost:8080/catalog"},
+        {"id": "presto",        "name": "Presto",           "icon": "🔺", "driver": "pyhive",               "placeholder": "presto://user@localhost:8080/catalog"},
+        {"id": "hive",          "name": "Apache Hive",      "icon": "🐝", "driver": "pyhive",               "placeholder": "hive://user@localhost:10000/default"},
+        {"id": "netezza",       "name": "Netezza",          "icon": "🧊", "driver": "pyodbc",               "placeholder": "netezza+pyodbc://user:pass@localhost/db"},
+        {"id": "databricks",    "name": "Databricks",       "icon": "🧱", "driver": "databricks-sql",       "placeholder": "databricks://token:dapi...@workspace.azuredatabricks.net/sql/1.0/warehouses/..."},
+    ],
+    # ── Time Series ────────────────────────────────────────────────────────
+    "timeseries": [
+        {"id": "influxdb",      "name": "InfluxDB",         "icon": "📊", "driver": "influxdb-client",      "placeholder": "http://localhost:8086"},
+        {"id": "timescaledb",   "name": "TimescaleDB",      "icon": "⏱️", "driver": "psycopg2",             "placeholder": "postgresql://user:pass@localhost:5432/db"},
+        {"id": "questdb",       "name": "QuestDB",          "icon": "❓", "driver": "psycopg2",             "placeholder": "postgresql://admin:quest@localhost:8812/qdb"},
+        {"id": "tdengine",      "name": "TDengine",         "icon": "📉", "driver": "taospy",               "placeholder": "taos://root:taosdata@localhost:6030/db"},
+    ],
+    # ── Embedded ───────────────────────────────────────────────────────────
+    "embedded": [
+        {"id": "leveldb",       "name": "LevelDB",          "icon": "📊", "driver": "plyvel",               "placeholder": "/path/to/leveldb/"},
+        {"id": "rocksdb",       "name": "RocksDB",          "icon": "🪨", "driver": "python-rocksdb",       "placeholder": "/path/to/rocksdb/"},
     ],
 }
 
