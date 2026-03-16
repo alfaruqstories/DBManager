@@ -207,6 +207,9 @@ function bindStaticEvents() {
   // Settings save
   document.getElementById('save-settings-btn').addEventListener('click', saveSettings);
 
+  // Scan button
+  document.getElementById('scan-btn').addEventListener('click', runScan);
+
   // DB type select → update URI placeholder
   document.getElementById('conn-type-select').addEventListener('change', e => {
     const uriField = document.getElementById('conn-uri-input');
@@ -453,6 +456,46 @@ async function renderWelcome(area) {
       </div>
     `).join('')
   }</div>`;
+}
+
+// Scan for local databases (always accessible via sidebar button)
+async function runScan() {
+  const btn = document.getElementById('scan-btn');
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner" style="width:10px;height:10px;border-width:2px"></span> Scanning…`;
+
+  const res = await pyapi('scan_local');
+  btn.disabled = false;
+  btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35M11 8v6M8 11h6"/></svg> Scan for local databases`;
+
+  if (!res.success || !res.data || res.data.length === 0) {
+    toast('No local databases detected. Try adding one manually.', 'info');
+    return;
+  }
+
+  // Show results as quick-connect cards in the main area
+  const area = document.getElementById('content-area');
+  const already = new Set(state.connections.map(c => c.uri || ''));
+  const fresh = res.data.filter(d => !already.has(d.uri));
+
+  if (fresh.length === 0) {
+    toast(`All ${res.data.length} detected database(s) already added.`, 'info');
+    return;
+  }
+
+  area.innerHTML = `
+    <div class="welcome-screen">
+      <div class="welcome-title">Detected Databases</div>
+      <div class="welcome-sub">${fresh.length} local database(s) found. Click one to add it.</div>
+      <div class="detected-grid">
+        ${fresh.map(db => `
+          <div class="detected-card" onclick="prefillNewConnection('${escapeAttr(db.type)}','${escapeAttr(db.uri)}','${escapeAttr(db.name)}')">
+            <div class="detected-card-title">${escapeHtml(db.name)}</div>
+            <div class="detected-card-uri">${escapeHtml(db.uri)}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>`;
 }
 
 // Connection overview (no collection selected)

@@ -287,10 +287,21 @@ class DatabaseDetector:
     """Scan localhost for running database servers and local DB files."""
 
     COMMON_PORTS = {
-        27017: ("mongodb", "MongoDB"),
-        5432: ("postgresql", "PostgreSQL"),
-        3306: ("mysql", "MySQL"),
-        6379: ("redis", "Redis"),
+        27017: ("mongodb",    "MongoDB"),
+        27018: ("mongodb",    "MongoDB"),
+        27019: ("mongodb",    "MongoDB"),
+        5432:  ("postgresql", "PostgreSQL"),
+        5433:  ("postgresql", "PostgreSQL"),
+        3306:  ("mysql",      "MySQL"),
+        3307:  ("mysql",      "MySQL"),
+        6379:  ("redis",      "Redis"),
+        6380:  ("redis",      "Redis"),
+        5984:  ("couchdb",    "CouchDB"),
+        9042:  ("cassandra",  "Cassandra"),
+        9200:  ("elasticsearch", "Elasticsearch"),
+        8086:  ("influxdb",   "InfluxDB"),
+        7474:  ("neo4j",      "Neo4j"),
+        26257: ("cockroachdb","CockroachDB"),
     }
 
     @staticmethod
