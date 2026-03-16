@@ -72,8 +72,11 @@ class MongoDBConnection(DatabaseConnection):
         try:
             q = json.loads(query) if isinstance(query, str) else query
             collection = q.get('collection')
-            return list(self.client[q.get('database', 'test')][collection].find(q.get('filter', {})).limit(q.get('limit', 10)))
-        except: return []
+            db_name = q.get('database', 'test')
+            return list(self.client[db_name][collection].find(q.get('filter', {})).limit(q.get('limit', 10)))
+        except Exception as e:
+            print(f"Query error: {e}")
+            return []
     
     def get_schema(self, database: str, table: str) -> List[Dict]:
         if not self.client: return []
