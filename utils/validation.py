@@ -25,13 +25,7 @@ def validate_identifier(value: str, name: str = "identifier") -> tuple[bool, Opt
     
     if not VALID_IDENTIFIER_PATTERN.match(value):
         return False, f"Invalid {name}: contains forbidden characters. Use only letters, numbers, underscores, and dots"
-    
-    dangerous = ['DROP', 'DELETE', 'INSERT', 'UPDATE', 'ALTER', 'CREATE', 'TRUNCATE', '--', '/*', '*/', ';', 'UNION', 'EXEC', 'EXECUTE']
-    upper = value.upper()
-    for d in dangerous:
-        if d in upper:
-            return False, f"Invalid {name}: contains forbidden keyword '{d}'"
-    
+
     return True, None
 
 
