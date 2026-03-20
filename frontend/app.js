@@ -82,68 +82,18 @@ function loadDbCatalogue(catalogue) {
 }
 
 // ---------------------------------------------------------------------------
-// Mock API (used when not running inside PyWebView)
-// ---------------------------------------------------------------------------
-const mockAPI = {
-  get_connections:        async () => ({ success: true, data: [] }),
-  get_connection_detail:  async () => ({ success: true, data: {} }),
-  add_connection:         async () => ({ success: false, data: null, error: 'Not in PyWebView' }),
-  update_connection:      async () => ({ success: false, data: null, error: 'Not in PyWebView' }),
-  delete_connection:      async () => ({ success: true, data: true }),
-  test_connection_uri:    async () => ({ success: true, data: { connected: false, latency_ms: 0, error: 'Mock mode' } }),
-  test_connection_id:     async () => ({ success: true, data: { connected: false, latency_ms: 0, error: 'Mock mode' } }),
-  list_databases:         async () => ({ success: true, data: [] }),
-  list_collections:       async () => ({ success: true, data: [] }),
-  get_documents:          async () => ({ success: true, data: { documents: [], total: 0, limit: 50, offset: 0 } }),
-  get_schema:             async () => ({ success: true, data: [] }),
-  get_stats:              async () => ({ success: true, data: { count: 0, schema: [] } }),
-  get_full_schema:        async () => ({ success: true, data: { columns: [], indexes: [], row_count: 0 } }),
-  get_db_types:           async () => ({ success: true, data: {
-    nosql: [
-      { id: 'mongodb', name: 'MongoDB', icon: '🍃', placeholder: 'mongodb://localhost:27017' },
-      { id: 'redis',   name: 'Redis',   icon: '🔴', placeholder: 'redis://localhost:6379' },
-    ],
-    relational_major: [
-      { id: 'postgresql', name: 'PostgreSQL', icon: '🐘', placeholder: 'postgresql://user:pass@localhost:5432/db' },
-      { id: 'mysql',      name: 'MySQL',      icon: '🐬', placeholder: 'mysql+mysqlconnector://user:pass@localhost:3306/db' },
-      { id: 'sqlite',     name: 'SQLite',     icon: '📄', placeholder: '/path/to/database.db' },
-    ],
-  }}),
-  scan_local:             async () => ({ success: true, data: [] }),
-  get_ai_config:          async () => ({ success: true, data: { endpoint: '', model: 'gpt-4o', has_key: false } }),
-  save_ai_config:         async () => ({ success: true, data: true }),
-  nl_to_query:            async () => ({ success: false, data: null, error: 'Mock mode' }),
-  execute_raw_query:      async () => ({ success: true, data: { results: [], count: 0, execution_time_ms: 0 } }),
-  get_query_history:      async () => ({ success: true, data: [] }),
-  save_query_history:     async () => ({ success: true, data: true }),
-  export_data:            async () => ({ success: false, data: null, error: 'Mock mode' }),
-  backup_database:        async () => ({ success: false, data: null, error: 'Mock mode' }),
-  restore_backup:         async () => ({ success: false, data: null, error: 'Mock mode' }),
-  list_backups:           async () => ({ success: true, data: [] }),
-  choose_export_path:     async () => ({ success: true, data: '' }),
-};
-
-// ---------------------------------------------------------------------------
 // Python API wrapper
 // ---------------------------------------------------------------------------
 async function pyapi(method, ...args) {
-  const api = (typeof window !== 'undefined' && window.pywebview && window.pywebview.api)
-    ? window.pywebview.api
-    : mockAPI;
-  try {
-    const fn = api[method];
-    if (!fn) {
-      // Fall back to mock if method not yet implemented in Python
-      const mockFn = mockAPI[method];
-      if (mockFn) return await mockFn(...args);
-      throw new Error(`API method '${method}' not found`);
-    }
-    const result = await fn(...args);
-    return result;
-  } catch (err) {
-    console.error(`pyapi(${method}) error:`, err);
-    return { success: false, data: null, error: String(err) };
+  if (!window.pywebview || !window.pywebview.api) {
+    throw new Error('Not running inside PyWebView — run with: python3 main.py');
   }
+  const fn = window.pywebview.api[method];
+  if (!fn) {
+    throw new Error(`API method '${method}' not implemented`);
+  }
+  const result = await fn(...args);
+  return result;
 }
 
 // ---------------------------------------------------------------------------
