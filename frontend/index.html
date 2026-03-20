@@ -17,40 +17,38 @@
   <aside class="sidebar">
     <div class="sidebar-header">
       <span class="app-logo">DB Manager</span>
-      <button class="icon-btn" id="settings-btn" title="Settings" aria-label="Settings">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-        </svg>
-      </button>
+      <div style="display:flex;align-items:center;gap:4px">
+        <button class="icon-btn" id="dark-mode-btn" title="Toggle dark mode" aria-label="Toggle dark mode">
+          <svg id="dark-mode-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="settings-btn" title="Settings (⌘,)" aria-label="Settings">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
     </div>
 
     <div class="connections-section">
       <div class="connections-header">
         <span class="connections-label" id="connections-label">CONNECTIONS</span>
-        <button class="icon-btn add-btn" id="new-conn-btn" title="New connection" aria-label="Add connection">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <button class="icon-btn add-btn" id="new-conn-btn" title="New connection (⌘N)" aria-label="Add connection">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
           </svg>
         </button>
       </div>
 
       <div class="search-box">
-        <svg class="search-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg class="search-icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
         </svg>
-        <input type="text" id="conn-search" placeholder="Search connections…" aria-label="Search connections" />
+        <input type="text" id="conn-search" placeholder="Search…" aria-label="Search connections" />
       </div>
 
       <div id="connection-tree" role="tree" aria-label="Connection tree"></div>
-    </div>
-
-    <div class="sidebar-footer">
-      <button class="sidebar-scan-btn" id="scan-btn" title="Scan for local databases">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35M11 8v6M8 11h6"/>
-        </svg>
-        Scan for local databases
-      </button>
     </div>
   </aside>
 
@@ -190,6 +188,42 @@
     <div class="modal-footer">
       <button class="btn btn-secondary" id="confirm-cancel-btn">Cancel</button>
       <button class="btn btn-danger" id="confirm-ok-btn">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- =================================================================
+     Keyboard Shortcuts Overlay
+     ================================================================= -->
+<div id="shortcuts-overlay" class="shortcuts-overlay" hidden role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
+  <div class="shortcuts-card">
+    <div class="shortcuts-title">Keyboard Shortcuts</div>
+    <div class="shortcut-row">
+      <span class="shortcut-desc">Search connections</span>
+      <span class="shortcut-keys"><span class="kbd">⌘</span><span class="kbd">K</span></span>
+    </div>
+    <div class="shortcut-row">
+      <span class="shortcut-desc">New connection</span>
+      <span class="shortcut-keys"><span class="kbd">⌘</span><span class="kbd">N</span></span>
+    </div>
+    <div class="shortcut-row">
+      <span class="shortcut-desc">Refresh data</span>
+      <span class="shortcut-keys"><span class="kbd">⌘</span><span class="kbd">R</span></span>
+    </div>
+    <div class="shortcut-row">
+      <span class="shortcut-desc">Open settings</span>
+      <span class="shortcut-keys"><span class="kbd">⌘</span><span class="kbd">,</span></span>
+    </div>
+    <div class="shortcut-row">
+      <span class="shortcut-desc">Close modal / overlay</span>
+      <span class="shortcut-keys"><span class="kbd">Esc</span></span>
+    </div>
+    <div class="shortcut-row">
+      <span class="shortcut-desc">Show this help</span>
+      <span class="shortcut-keys"><span class="kbd">?</span></span>
+    </div>
+    <div style="margin-top:16px;text-align:right">
+      <button class="btn btn-secondary" onclick="document.getElementById('shortcuts-overlay').setAttribute('hidden','')">Close</button>
     </div>
   </div>
 </div>
