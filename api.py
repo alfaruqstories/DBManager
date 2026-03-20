@@ -8,8 +8,8 @@ All public methods return:
 
 import json
 import os
+import re
 import time
-import traceback
 from typing import Any, Dict, Optional
 
 from storage.connections import ConnectionStorage
@@ -377,3 +377,521 @@ class API:
             return _ok(True)
         except Exception as e:
             return _err(str(e))
+
+    # ------------------------------------------------------------------
+    # Phase 2 — Query execution + AI
+    # ------------------------------------------------------------------
+
+    def execute_raw_query(
+        self,
+        conn_id: str,
+        db: str,
+        collection: str,
+        query: str,
+    ) -> Dict:
+        """
+        Execute a raw query string.
+
+        MongoDB: query is a filter JSON object string e.g. '{"age": {"$gt": 25}}'
+        SQL:     query is a complete SQL statement.
+
+        Returns {results: [...], count: int, execution_time_ms: int}
+        """
+        import time as _time
+
+        try:
+            record = self._storage.get(conn_id)
+            if record is None:
+                return _err(f"Connection '{conn_id}' not found")
+            conn = self._pool.get(record)
+            db_type = record["type"].lower()
+            query = (query or "").strip()
+            if not query:
+                return _err("Query is empty")
+
+            t0 = _time.time()
+
+            if db_type in ("mongodb", "mongo", "cosmosdb"):
+                try:
+                    filter_dict = json.loads(query)
+                except json.JSONDecodeError:
+                    m = re.search(r"\.find\s*\(([^)]*)\)", query, re.DOTALL)
+                    if m:
+                        inner = m.group(1).strip()
+                        filter_dict = json.loads(inner) if inner else {}
+                    else:
+                        filter_dict = {}
+
+                mquery = {
+                    "database": db,
+                    "collection": collection,
+                    "filter": filter_dict,
+                    "limit": 200,
+                    "skip": 0,
+                }
+                results = conn.execute_query(mquery, database=db)
+            else:
+                results = conn.execute_query(query, database=db)
+
+            elapsed = int((_time.time() - t0) * 1000)
+            serialized = serialize_results(results)
+            return _ok({
+                "results": serialized,
+                "count": len(serialized),
+                "execution_time_ms": elapsed,
+            })
+        except Exception as e:
+            return _err(str(e))
+
+    def nl_to_query(
+        self,
+        conn_id: str,
+        db: str,
+        collection: str,
+        prompt: str,
+    ) -> Dict:
+        """Convert a natural language prompt to a runnable query. Returns {query, explanation}."""
+        try:
+            record = self._storage.get(conn_id)
+            if record is None:
+                return _err(f"Connection '{conn_id}' not found")
+            db_type = record["type"]
+            conn = self._pool.get(record)
+            try:
+                schema = conn.get_schema(db, collection)
+            except Exception:
+                schema = []
+            from ai.query_builder import nl_to_query as _nl_to_query
+            result = _nl_to_query(db_type, db, collection, schema, prompt)
+            return _ok(result)
+        except Exception as e:
+            return _err(str(e))
+
+    def get_query_history(self, conn_id: str) -> Dict:
+        """Return saved query history for a connection (newest first, max 50)."""
+        try:
+            path = os.path.join(_CONFIG_DIR, f"history_{conn_id}.json")
+            if not os.path.exists(path):
+                return _ok([])
+            with open(path, "r") as f:
+                return _ok(json.load(f))
+        except Exception as e:
+            return _err(str(e))
+
+    def save_query_history(self, conn_id: str, entry: Dict) -> Dict:
+        """Prepend an entry to query history. Keeps last 50."""
+        try:
+            os.makedirs(_CONFIG_DIR, exist_ok=True)
+            path = os.path.join(_CONFIG_DIR, f"history_{conn_id}.json")
+            history = []
+            if os.path.exists(path):
+                try:
+                    with open(path, "r") as f:
+                        history = json.load(f)
+                except Exception:
+                    history = []
+            history.insert(0, entry)
+            history = history[:50]
+            with open(path, "w") as f:
+                json.dump(history, f, indent=2)
+            return _ok(True)
+        except Exception as e:
+            return _err(str(e))
+
+    # ------------------------------------------------------------------
+    # Phase 3 — Export + Backup
+    # ------------------------------------------------------------------
+
+    def choose_export_path(self, filename: str) -> Dict:
+        """Open a native Save dialog and return the chosen path (empty string = cancelled)."""
+        try:
+            import webview  # type: ignore
+            windows = webview.windows
+            if not windows:
+                return _err("No active window")
+            result = windows[0].create_file_dialog(
+                webview.SAVE_DIALOG,
+                save_filename=filename,
+            )
+            if result is None:
+                return _ok("")
+            if isinstance(result, (list, tuple)):
+                return _ok(result[0] if result else "")
+            return _ok(str(result))
+        except Exception as e:
+            return _err(str(e))
+
+    def export_data(
+        self,
+        conn_id: str,
+        db: str,
+        collection: str,
+        fmt: str,
+        dest_path: str,
+        filter_str: str = "",
+    ) -> Dict:
+        """
+        Export a collection/table to a file.
+        fmt: 'json' | 'csv' | 'excel'
+        Returns {rows_exported: int, path: str}
+        """
+        try:
+            record = self._storage.get(conn_id)
+            if record is None:
+                return _err(f"Connection '{conn_id}' not found")
+            conn = self._pool.get(record)
+            db_type = record["type"].lower()
+
+            if db_type in ("mongodb", "mongo", "cosmosdb"):
+                filter_dict: dict = {}
+                if filter_str and filter_str.strip():
+                    try:
+                        filter_dict = json.loads(filter_str)
+                    except json.JSONDecodeError as e:
+                        return _err(f"Invalid filter JSON: {e}")
+                mquery = {
+                    "database": db,
+                    "collection": collection,
+                    "filter": filter_dict,
+                    "limit": 1_000_000,
+                    "skip": 0,
+                }
+                docs = conn.execute_query(mquery, database=db)
+            else:
+                where = f" WHERE {filter_str}" if filter_str and filter_str.strip() else ""
+                docs = conn.execute_query(
+                    f'SELECT * FROM "{collection}"{where}', database=db
+                )
+
+            docs = serialize_results(docs)
+
+            if fmt == "json":
+                with open(dest_path, "w", encoding="utf-8") as f:
+                    json.dump(docs, f, indent=2, ensure_ascii=False)
+
+            elif fmt == "csv":
+                try:
+                    import pandas as pd  # type: ignore
+                    pd.DataFrame(docs).to_csv(dest_path, index=False)
+                except ImportError:
+                    import csv
+                    if docs:
+                        with open(dest_path, "w", newline="", encoding="utf-8") as f:
+                            writer = csv.DictWriter(f, fieldnames=docs[0].keys())
+                            writer.writeheader()
+                            writer.writerows(docs)
+
+            elif fmt == "excel":
+                try:
+                    import pandas as pd  # type: ignore
+                    pd.DataFrame(docs).to_excel(dest_path, index=False)
+                except ImportError:
+                    return _err(
+                        "pandas and openpyxl are required for Excel export: "
+                        "pip install pandas openpyxl"
+                    )
+            else:
+                return _err(f"Unknown export format: {fmt!r}")
+
+            return _ok({"rows_exported": len(docs), "path": dest_path})
+        except Exception as e:
+            return _err(str(e))
+
+    def backup_database(self, conn_id: str, db: str, dest_path: str) -> Dict:
+        """
+        Create a backup using native CLI tools or file copy (SQLite).
+        Auto-generates path under ~/.dbmanager/backups/.
+        Returns {path: str, size_bytes: int}
+        """
+        import subprocess
+        import shutil
+        import time as _time
+        from pathlib import Path
+
+        try:
+            record = self._storage.get(conn_id)
+            if record is None:
+                return _err(f"Connection '{conn_id}' not found")
+
+            db_type = record["type"].lower()
+            uri = record["uri"]
+            backup_root = Path(_CONFIG_DIR) / "backups" / conn_id
+            backup_root.mkdir(parents=True, exist_ok=True)
+            ts = _time.strftime("%Y-%m-%d_%H-%M-%S")
+            db_slug = (db or "full").replace("/", "_")
+
+            if db_type in ("mongodb", "mongo", "cosmosdb"):
+                out = backup_root / f"{ts}_{db_slug}"
+                cmd = ["mongodump", f"--uri={uri}", f"--out={out}"]
+                if db:
+                    cmd.append(f"--db={db}")
+                r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+                if r.returncode != 0:
+                    return _err(f"mongodump failed: {r.stderr.strip()}")
+                size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file())
+                return _ok({"path": str(out), "size_bytes": size})
+
+            elif db_type in ("postgresql", "postgres"):
+                out = backup_root / f"{ts}_{db_slug}.dump"
+                cmd = ["pg_dump", f"--dbname={uri}", f"--file={out}", "--format=custom"]
+                r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+                if r.returncode != 0:
+                    return _err(f"pg_dump failed: {r.stderr.strip()}")
+                size = out.stat().st_size if out.exists() else 0
+                return _ok({"path": str(out), "size_bytes": size})
+
+            elif db_type in ("mysql", "mariadb"):
+                from sqlalchemy.engine import make_url  # type: ignore
+                url = make_url(uri)
+                out = backup_root / f"{ts}_{db_slug}.sql"
+                cmd = [
+                    "mysqldump",
+                    f"--host={url.host or 'localhost'}",
+                    f"--port={url.port or 3306}",
+                    f"--user={url.username or 'root'}",
+                ]
+                if url.password:
+                    cmd.append(f"--password={url.password}")
+                cmd.append(url.database or db)
+                with open(out, "w") as fh:
+                    r = subprocess.run(
+                        cmd, stdout=fh, stderr=subprocess.PIPE, text=True, timeout=120
+                    )
+                if r.returncode != 0:
+                    return _err(f"mysqldump failed: {r.stderr.strip()}")
+                size = out.stat().st_size if out.exists() else 0
+                return _ok({"path": str(out), "size_bytes": size})
+
+            elif db_type == "sqlite":
+                raw_path = uri
+                for prefix in ("sqlite:///", "sqlite://"):
+                    if raw_path.startswith(prefix):
+                        raw_path = raw_path[len(prefix):]
+                        break
+                out = backup_root / f"{ts}_{db_slug}.db"
+                shutil.copy2(raw_path, out)
+                size = out.stat().st_size if out.exists() else 0
+                return _ok({"path": str(out), "size_bytes": size})
+
+            else:
+                return _err(f"Backup not supported for database type: {db_type}")
+
+        except FileNotFoundError as e:
+            tool = str(e).split("'")[1] if "'" in str(e) else "backup tool"
+            return _err(f"'{tool}' not found — install it and ensure it is on your PATH.")
+        except subprocess.TimeoutExpired:
+            return _err("Backup timed out after 120 seconds.")
+        except Exception as e:
+            return _err(str(e))
+
+    def restore_backup(self, conn_id: str, backup_path: str) -> Dict:
+        """Restore a database from a backup created by backup_database(). Returns True."""
+        import subprocess
+        import shutil
+        from pathlib import Path
+
+        try:
+            record = self._storage.get(conn_id)
+            if record is None:
+                return _err(f"Connection '{conn_id}' not found")
+
+            db_type = record["type"].lower()
+            uri = record["uri"]
+
+            if not Path(backup_path).exists():
+                return _err(f"Backup path not found: {backup_path}")
+
+            if db_type in ("mongodb", "mongo", "cosmosdb"):
+                cmd = ["mongorestore", f"--uri={uri}", f"--dir={backup_path}", "--drop"]
+                r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+                if r.returncode != 0:
+                    return _err(f"mongorestore failed: {r.stderr.strip()}")
+
+            elif db_type in ("postgresql", "postgres"):
+                if backup_path.endswith(".dump"):
+                    cmd = ["pg_restore", f"--dbname={uri}", "--clean", "--if-exists", backup_path]
+                else:
+                    cmd = ["psql", f"--dbname={uri}", "-f", backup_path]
+                r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+                if r.returncode != 0:
+                    return _err(f"Restore failed: {r.stderr.strip()}")
+
+            elif db_type in ("mysql", "mariadb"):
+                from sqlalchemy.engine import make_url  # type: ignore
+                url = make_url(uri)
+                cmd = [
+                    "mysql",
+                    f"--host={url.host or 'localhost'}",
+                    f"--port={url.port or 3306}",
+                    f"--user={url.username or 'root'}",
+                ]
+                if url.password:
+                    cmd.append(f"--password={url.password}")
+                cmd.append(url.database or "")
+                with open(backup_path, "r") as fh:
+                    r = subprocess.run(
+                        cmd, stdin=fh, stderr=subprocess.PIPE, text=True, timeout=300
+                    )
+                if r.returncode != 0:
+                    return _err(f"mysql restore failed: {r.stderr.strip()}")
+
+            elif db_type == "sqlite":
+                raw_path = uri
+                for prefix in ("sqlite:///", "sqlite://"):
+                    if raw_path.startswith(prefix):
+                        raw_path = raw_path[len(prefix):]
+                        break
+                self._pool.close(conn_id)
+                shutil.copy2(backup_path, raw_path)
+
+            else:
+                return _err(f"Restore not supported for database type: {db_type}")
+
+            return _ok(True)
+
+        except FileNotFoundError as e:
+            tool = str(e).split("'")[1] if "'" in str(e) else "restore tool"
+            return _err(f"'{tool}' not found — install it and ensure it is on your PATH.")
+        except subprocess.TimeoutExpired:
+            return _err("Restore timed out after 300 seconds.")
+        except Exception as e:
+            return _err(str(e))
+
+    def list_backups(self, conn_id: str) -> Dict:
+        """List backups newest-first. Returns [{filename, path, created_at, size_bytes}]."""
+        import time as _time
+        from pathlib import Path
+
+        try:
+            backup_dir = Path(_CONFIG_DIR) / "backups" / conn_id
+            if not backup_dir.exists():
+                return _ok([])
+            items = []
+            for p in sorted(
+                backup_dir.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True
+            ):
+                stat = p.stat()
+                size = (
+                    sum(f.stat().st_size for f in p.rglob("*") if f.is_file())
+                    if p.is_dir()
+                    else stat.st_size
+                )
+                items.append({
+                    "filename": p.name,
+                    "path": str(p),
+                    "created_at": _time.strftime(
+                        "%Y-%m-%dT%H:%M:%SZ", _time.gmtime(stat.st_mtime)
+                    ),
+                    "size_bytes": size,
+                })
+            return _ok(items)
+        except Exception as e:
+            return _err(str(e))
+
+    # ------------------------------------------------------------------
+    # Phase 4 — Full schema browser
+    # ------------------------------------------------------------------
+
+    def get_full_schema(self, conn_id: str, db: str, collection: str) -> Dict:
+        """
+        Return detailed schema: {columns, indexes, row_count}.
+
+        columns: [{name, type, nullable, default, primary_key, foreign_key, coverage?}]
+        indexes: [{name, columns, unique}]
+        row_count: int
+        """
+        try:
+            record = self._storage.get(conn_id)
+            if record is None:
+                return _err(f"Connection '{conn_id}' not found")
+            conn = self._pool.get(record)
+            db_type = record["type"].lower()
+            if db_type in ("mongodb", "mongo", "cosmosdb"):
+                return self._full_schema_mongo(conn, db, collection)
+            else:
+                return self._full_schema_sql(conn, collection)
+        except Exception as e:
+            return _err(str(e))
+
+    def _full_schema_mongo(self, conn, db: str, collection: str) -> Dict:
+        if not conn.client:
+            return _err("Not connected")
+        coll = conn.client[db][collection]
+        total = coll.count_documents({})
+        docs = list(coll.find({}, limit=100))
+        n = len(docs)
+
+        field_type: dict = {}
+        field_count: dict = {}
+        for doc in docs:
+            for k, v in doc.items():
+                if k not in field_type:
+                    field_type[k] = type(v).__name__
+                    field_count[k] = 0
+                field_count[k] += 1
+
+        columns = []
+        for field, t in field_type.items():
+            coverage = round((field_count[field] / n) * 100) if n > 0 else 0
+            columns.append({
+                "name": field,
+                "type": t,
+                "nullable": field_count[field] < n,
+                "default": None,
+                "primary_key": field == "_id",
+                "foreign_key": False,
+                "coverage": coverage,
+            })
+
+        indexes = []
+        try:
+            for name, info in coll.index_information().items():
+                indexes.append({
+                    "name": name,
+                    "columns": [f for f, _ in info.get("key", [])],
+                    "unique": info.get("unique", False),
+                })
+        except Exception:
+            pass
+
+        return _ok({"columns": columns, "indexes": indexes, "row_count": total})
+
+    def _full_schema_sql(self, conn, table: str) -> Dict:
+        if not conn.client:
+            return _err("Not connected")
+        from sqlalchemy import inspect, text  # type: ignore
+
+        inspector = inspect(conn.client)
+        pk_info = inspector.get_pk_constraint(table) or {}
+        pk_cols = set(pk_info.get("constrained_columns", []))
+        fk_cols: set = set()
+        for fk in inspector.get_foreign_keys(table):
+            fk_cols.update(fk.get("constrained_columns", []))
+
+        columns = []
+        for c in inspector.get_columns(table):
+            default = c.get("default")
+            columns.append({
+                "name": c["name"],
+                "type": str(c["type"]),
+                "nullable": c.get("nullable", True),
+                "default": str(default) if default is not None else None,
+                "primary_key": c["name"] in pk_cols,
+                "foreign_key": c["name"] in fk_cols,
+            })
+
+        indexes = []
+        for idx in inspector.get_indexes(table):
+            indexes.append({
+                "name": idx.get("name", ""),
+                "columns": idx.get("column_names", []),
+                "unique": idx.get("unique", False),
+            })
+
+        try:
+            with conn.client.connect() as c:
+                row_count = c.execute(text(f'SELECT COUNT(*) FROM "{table}"')).scalar() or 0
+        except Exception:
+            row_count = 0
+
+        return _ok({"columns": columns, "indexes": indexes, "row_count": row_count})
