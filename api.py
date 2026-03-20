@@ -16,6 +16,10 @@ from storage.connections import ConnectionStorage
 from db.pool import ConnectionPool
 from db.connection import ConnectionFactory, DatabaseDetector
 from utils.serializer import serialize_results, make_serializable
+from utils.validation import (
+    validate_identifier, validate_where_clause, 
+    validate_limit_offset, validate_connection_name, validate_uri
+)
 
 _CONFIG_DIR = os.path.join(os.path.expanduser("~"), ".dbmanager")
 _AI_CONFIG_FILE = os.path.join(_CONFIG_DIR, "ai_config.json")
@@ -67,7 +71,14 @@ class API:
         Returns {id, name, type} on success.
         """
         try:
-            # Test before saving
+            valid, err = validate_connection_name(name)
+            if not valid:
+                return _err(err)
+            
+            valid, err = validate_uri(uri)
+            if not valid:
+                return _err(err)
+            
             test_result = self._do_test(db_type, uri)
             if not test_result["connected"]:
                 return _err(f"Connection test failed: {test_result.get('error', 'unknown error')}")
@@ -79,7 +90,14 @@ class API:
     def update_connection(self, conn_id: str, name: str, uri: str) -> Dict:
         """Update name and/or URI. Returns {id, name, type}."""
         try:
-            # Close pool entry so next get() reconnects with new URI
+            valid, err = validate_connection_name(name)
+            if not valid:
+                return _err(err)
+            
+            valid, err = validate_uri(uri)
+            if not valid:
+                return _err(err)
+            
             self._pool.close(conn_id)
             updated = self._storage.update(conn_id, name=name, uri=uri)
             if updated is None:
@@ -190,6 +208,15 @@ class API:
             record = self._storage.get(conn_id)
             if record is None:
                 return _err(f"Connection '{conn_id}' not found")
+            
+            valid, err = validate_identifier(collection, "collection/table name")
+            if not valid:
+                return _err(err)
+            
+            valid, err = validate_limit_offset(int(limit), int(offset))
+            if not valid:
+                return _err(err)
+            
             conn = self._pool.get(record)
 
             db_type = record["type"].lower()
@@ -197,7 +224,10 @@ class API:
             offset = int(offset)
 
             if db_type in ("mongodb", "mongo"):
-                # Parse filter_str as JSON dict
+                valid, err = validate_identifier(db, "database name")
+                if not valid:
+                    return _err(err)
+                
                 filter_dict = {}
                 if filter_str and filter_str.strip():
                     try:
@@ -215,14 +245,20 @@ class API:
                 docs = conn.execute_query(query, database=db)
                 total = conn.get_count(db, collection, filter_dict)
             else:
-                # SQL — build SELECT with optional WHERE clause
+                valid, err = validate_identifier(db, "database name")
+                if not valid:
+                    return _err(err)
+                
+                valid, err = validate_where_clause(filter_str)
+                if not valid:
+                    return _err(err)
+                
                 where = f" WHERE {filter_str}" if filter_str and filter_str.strip() else ""
-                sql = f"SELECT * FROM {collection}{where} LIMIT {limit} OFFSET {offset}"
+                sql = f"SELECT * FROM \"{collection}\"{where} LIMIT {limit} OFFSET {offset}"
                 docs = conn.execute_query(sql, database=db)
 
-                # Count
                 count_where = f" WHERE {filter_str}" if filter_str and filter_str.strip() else ""
-                count_sql = f"SELECT COUNT(*) as cnt FROM {collection}{count_where}"
+                count_sql = f"SELECT COUNT(*) as cnt FROM \"{collection}\"{count_where}"
                 count_rows = conn.execute_query(count_sql, database=db)
                 total = count_rows[0].get("cnt", 0) if count_rows else 0
 

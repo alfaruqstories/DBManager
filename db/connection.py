@@ -236,10 +236,9 @@ class SQLConnection(DatabaseConnection):
         try:
             where_clause = ""
             if filter_dict:
-                # Simple key=value AND chain (values are literals — for internal use only)
                 parts = [f"{k} = :{k}" for k in filter_dict.keys()]
                 where_clause = " WHERE " + " AND ".join(parts)
-            sql = f"SELECT COUNT(*) FROM {table}{where_clause}"
+            sql = f'SELECT COUNT(*) FROM "{table}"{where_clause}'
             with self.client.connect() as conn:
                 result = conn.execute(text(sql), filter_dict or {})
                 return result.scalar() or 0
