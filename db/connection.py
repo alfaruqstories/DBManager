@@ -375,6 +375,49 @@ class DatabaseDetector:
 
         # Also include SQLite files
         found.extend(DatabaseDetector.scan_local_files())
+
+        # Also include MongoDB Compass saved connections (macOS)
+        found.extend(DatabaseDetector.scan_compass_connections())
+
+        return found
+
+    @staticmethod
+    def scan_compass_connections() -> List[Dict]:
+        """Read MongoDB Compass saved connections on macOS and expose their URIs."""
+        found = []
+        compass_dir = os.path.expanduser(
+            "~/Library/Application Support/MongoDB Compass/Connections"
+        )
+        if not os.path.isdir(compass_dir):
+            return found
+
+        import json as _json
+        for fname in os.listdir(compass_dir):
+            if not fname.endswith(".json"):
+                continue
+            full = os.path.join(compass_dir, fname)
+            try:
+                with open(full, "r") as f:
+                    data = _json.load(f)
+                uri = (
+                    data.get("connectionInfo", {})
+                        .get("connectionOptions", {})
+                        .get("connectionString", "")
+                )
+                if not uri:
+                    continue
+                # Strip the password from the display name if present
+                conn_name = data.get("name", os.path.splitext(fname)[0])
+                if not conn_name or conn_name == os.path.splitext(fname)[0]:
+                    conn_name = f"Compass: {uri.split('@')[-1].split('/')[0]}"
+                found.append({
+                    "type": "mongodb",
+                    "name": f"Compass: {conn_name}",
+                    "uri": uri,
+                    "source": "compass",
+                })
+            except Exception:
+                continue
         return found
 
     @staticmethod

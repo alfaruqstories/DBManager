@@ -502,6 +502,7 @@ async function renderWelcome(area) {
         <div class="detected-card" onclick="prefillNewConnection('${escapeAttr(db.type)}', '${escapeAttr(db.uri)}', '${escapeAttr(db.name)}')">
           <div class="detected-card-title">${escapeHtml(db.name)}</div>
           <div class="detected-card-uri">${escapeHtml(db.uri)}</div>
+          ${db.source === 'compass' ? '<div class="detected-card-note">Password not stored — enter it in the modal</div>' : ''}
         </div>
       `).join('')
     }</div>
@@ -1657,8 +1658,10 @@ function escapeAttr(str) {
 // ---------------------------------------------------------------------------
 if (typeof window !== 'undefined') {
   if (window.pywebview !== undefined) {
+    // Only listen for pywebviewready — the API methods are not bound until
+    // that event fires, so calling init() early via window.pywebview.api
+    // check causes get_db_types() to throw and leaves DB_CATALOGUE empty.
     window.addEventListener('pywebviewready', init);
-    if (window.pywebview.api) init();
   } else {
     window.addEventListener('DOMContentLoaded', init);
   }

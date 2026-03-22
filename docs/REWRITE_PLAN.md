@@ -147,53 +147,109 @@ const dbs = await window.pywebview.api.list_databases(connId)
 
 ## Phase Plan
 
-### Phase 1 — Core Shell (foundation)
+### Phase 1 — Core Shell ✅ DONE
 **Goal: Working desktop window with connection management and data browsing**
 
-- [ ] PyWebView window with native title bar
-- [ ] `api.py` bridge wired up
-- [ ] Encrypted connection storage
-- [ ] New Connection modal (DB type selector + URI + name)
-- [ ] Auto-detection on first launch (scan_local)
-- [ ] Left sidebar: connection tree (expand → databases → collections)
-- [ ] Fixed `connection.py` (MySQL param, SQLite cursor, ObjectId serializer)
-- [ ] Connection pool (keep connections alive)
-- [ ] Connect tab: details, test button, edit, delete
-- [ ] Table tab: paginated data grid, filter bar, sort
-- [ ] Visualize tab: column chart + row count + basic stats
+- [x] PyWebView window with native title bar
+- [x] `api.py` bridge wired up
+- [x] Encrypted connection storage (Fernet, `~/.dbmanager/connections.json`)
+- [x] New Connection modal (DB type selector + URI + name)
+- [x] Auto-detection on first launch (`scan_local` — ports 27017, 5432, 3306, 6379, etc.)
+- [x] Left sidebar: connection tree (expand → databases → collections)
+- [x] Fixed `connection.py` (MySQL param, SQLite cursor, ObjectId serializer)
+- [x] Connection pool (keep connections alive, thread-safe)
+- [x] Connect tab: details, test button, edit, delete
+- [x] Table tab: paginated data grid, filter bar
+- [x] Visualize tab: column chart + row count + basic stats
 
-### Phase 2 — Query + AI
+### Phase 2 — Query + AI ✅ DONE
 **Goal: NL input bar → query → results**
 
-- [ ] Query tab with NL input bar
-- [ ] OpenAI-compatible API client (openai SDK)
-- [ ] Ollama support (same client, local endpoint)
-- [ ] Schema-aware prompt: inject table/collection names + columns into context
-- [ ] Generated query displayed (editable before running)
-- [ ] Query execution → results table
-- [ ] Query history (last 50, saved to disk)
-- [ ] AI settings panel (endpoint URL, API key, model name)
+- [x] Query tab with NL input bar
+- [x] OpenAI-compatible API client (openai SDK) — works with OpenAI, Ollama, any compatible
+- [x] Schema-aware prompt: injects table/collection schema into context
+- [x] Generated query displayed (editable before running)
+- [x] Query execution → results table (MongoDB filter JSON + SQL SELECT)
+- [x] Query history (last 50, per-connection JSON at `~/.dbmanager/history_<id>.json`)
+- [x] AI settings panel (endpoint URL, API key, model name)
 
-### Phase 3 — Export + Backup
+### Phase 3 — Export + Backup ✅ DONE
 **Goal: Data out of the DB, into files**
 
-- [ ] Export: JSON, CSV, Excel (pandas + openpyxl)
-- [ ] Filtered export (apply current filter before export)
-- [ ] Backup via native CLI: mongodump, pg_dump, mysqldump, sqlite3 .backup
-- [ ] Progress indicator during backup (non-blocking subprocess)
-- [ ] Restore from backup file
-- [ ] Backup rotation (keep last N, configurable)
+- [x] Export: JSON, CSV, Excel (pandas + openpyxl)
+- [x] Filtered export (apply current filter before export)
+- [x] Backup via native CLI: mongodump, pg_dump, mysqldump; SQLite via shutil.copy
+- [x] Restore from backup file (mongorestore, psql, mysql, SQLite copy)
+- [x] Backup listing (`list_backups` — shows file, size, timestamp per connection)
+- [ ] Progress indicator during backup (currently blocking — no streaming status)
+- [ ] Backup rotation (manual only — no auto-delete of old backups yet)
 
-### Phase 4 — Schema + Polish
+### Phase 4 — Schema + Polish 🔶 PARTIAL
 **Goal: Match DBeaver schema features, ship-ready**
 
-- [ ] Schema browser: columns, types, indexes, constraints, foreign keys
-- [ ] ER diagram (embed ChartDB iframe or render with JS canvas)
-- [ ] SSH tunnel support (ssh -L subprocess wrapper)
-- [ ] Connection color labels (like Compass)
-- [ ] Keyboard shortcuts (⌘K connection search, ⌘R refresh, etc.)
-- [ ] Dark mode toggle
-- [ ] PyInstaller build → .app (macOS), .exe (Windows)
+- [x] Full schema browser: columns, types, nullable, PK, FK, indexes, row_count
+- [x] MongoDB schema via 100-doc sampling + coverage % + `index_information`
+- [x] Dark mode toggle
+- [x] Keyboard shortcuts (⌘K connection search, ⌘R refresh, etc.)
+- [ ] ER diagram — not started
+- [ ] SSH tunnel support — not started
+- [ ] Connection color labels — not started
+- [ ] PyInstaller build → .app — not started (runs from source only)
+
+---
+
+## Known Bugs (as of 2026-03-21)
+
+### Bug 1 — Add Connection dropdown empty ✅ FIXED
+**Root cause:** Boot sequence called `init()` via `if (window.pywebview.api) init()` before
+PyWebView had finished binding API methods. `pyapi('get_db_types')` threw
+`"API method 'get_db_types' not implemented"`, init() failed silently, and
+`DB_CATALOGUE` stayed `{}` — leaving the dropdown blank.
+
+**Fix:** Removed the premature `if (window.pywebview.api) init()` call.
+Now only `window.addEventListener('pywebviewready', init)` is used, which fires
+after all methods are bound.
+
+**Before (broken):**
+```javascript
+window.addEventListener('pywebviewready', init);
+if (window.pywebview.api) init();  // ← fires too early, methods not yet bound
+```
+**After (fixed):**
+```javascript
+window.addEventListener('pywebviewready', init);  // only this
+```
+
+### Bug 2 — MongoDB not auto-detected ✅ INVESTIGATED / REDESIGNED
+**Root cause:** MongoDB Compass is a GUI-only client — it does NOT run `mongod`.
+Port 27017 is closed on localhost. The user connects to a remote DigitalOcean
+Atlas cluster (`mongodb+srv://username@cluster.mongodb.net`).
+
+**Old approach (v0 Streamlit):** Port scan + read `mongod` config files.
+Worked when MongoDB was running locally (mongod process + open port).
+
+**New approach:** Read MongoDB Compass saved connections from
+`~/Library/Application Support/MongoDB Compass/Connections/*.json`.
+Each file contains `connectionInfo.connectionOptions.connectionString` — the
+full URI (without password, which is in the separately encrypted `connectionSecrets`).
+
+`scan_local()` now calls `scan_compass_connections()` which reads these files
+and surfaces the connection strings. The user will need to enter their password
+when adding — we cannot decrypt `connectionSecrets` (Compass-proprietary encryption).
+
+**Compass connection found:**
+```
+mongodb+srv://username@cluster.mongodb.net/database
+  ?replicaSet=db-mongodb-nyc1-21288&tls=true&authSource=admin
+```
+
+### Bug 3 — `validate_identifier` blocked legitimate column names ✅ FIXED
+**Root cause:** Substring keyword blacklist (`'CREATE' in value.upper()`) matched
+`deleted_at`, `updated_at`, `executive_id`, `union_type`, `create_time`, `insert_id`, etc.
+
+**Fix:** Removed the keyword blacklist entirely. The regex
+`^[a-zA-Z_][a-zA-Z0-9_\.]*$` is sufficient — parameterized queries handle
+injection at the driver level.
 
 ---
 
