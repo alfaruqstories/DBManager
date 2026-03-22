@@ -17,9 +17,10 @@ from db.pool import ConnectionPool
 from db.connection import ConnectionFactory, DatabaseDetector
 from utils.serializer import serialize_results, make_serializable
 from utils.validation import (
-    validate_identifier, validate_where_clause, 
+    validate_identifier, validate_where_clause,
     validate_limit_offset, validate_connection_name, validate_uri
 )
+from version import APP_VERSION
 
 _CONFIG_DIR = os.path.join(os.path.expanduser("~"), ".dbmanager")
 _AI_CONFIG_FILE = os.path.join(_CONFIG_DIR, "ai_config.json")
@@ -895,3 +896,32 @@ class API:
             row_count = 0
 
         return _ok({"columns": columns, "indexes": indexes, "row_count": row_count})
+
+    # ------------------------------------------------------------------
+    # Updates
+    # ------------------------------------------------------------------
+
+    def check_for_updates(self) -> Dict:
+        """
+        Check GitHub releases for a newer version.
+        Returns {has_update, current, latest, url}.
+        """
+        try:
+            from updater import check_for_updates as _check
+            result = _check()
+            return _ok(result)
+        except Exception as e:
+            return _err(str(e))
+
+    def get_version(self) -> Dict:
+        """Return the current app version string."""
+        return _ok(APP_VERSION)
+
+    def open_url(self, url: str) -> Dict:
+        """Open a URL in the system default browser."""
+        import webbrowser
+        try:
+            webbrowser.open(url)
+            return _ok(None)
+        except Exception as e:
+            return _err(str(e))

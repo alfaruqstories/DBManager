@@ -36,6 +36,8 @@ if _ROOT not in sys.path:
 
 import webview  # type: ignore
 from api import API
+from version import APP_VERSION
+import tray
 
 
 def main():
@@ -53,7 +55,11 @@ def main():
         resizable=True,
     )
 
-    webview.start(debug=("--debug" in sys.argv))
+    webview.start(
+        func=tray.started,
+        args=(window, APP_VERSION),
+        debug=("--debug" in sys.argv),
+    )
 
 
 if __name__ == "__main__":

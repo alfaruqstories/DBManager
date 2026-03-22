@@ -122,10 +122,24 @@ a:hover {
 }
 
 .app-logo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.app-logo-mark {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--text);
+}
+
+.app-logo-text {
   font-size: 13px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  color: var(--text);
 }
 
 .icon-btn {
@@ -1676,6 +1690,49 @@ a:hover {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-muted);
+}
+
+/* --------------------------------------------------------------------------
+   Update banner (sidebar footer)
+   -------------------------------------------------------------------------- */
+.update-banner {
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.update-banner-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warning);
+  flex-shrink: 0;
+}
+
+.update-banner-text {
+  font-size: 11px;
+  color: var(--text-secondary);
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.update-banner-link {
+  font-size: 11px;
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.update-banner-link:hover {
+  text-decoration: underline;
 }
 
 /* --------------------------------------------------------------------------

@@ -16,7 +16,21 @@
   <!-- Sidebar -->
   <aside class="sidebar">
     <div class="sidebar-header">
-      <span class="app-logo">DB Manager</span>
+      <span class="app-logo">
+        <svg class="app-logo-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <ellipse cx="16" cy="24" rx="10" ry="3.5" fill="currentColor" opacity="0.15"/>
+          <ellipse cx="16" cy="24" rx="10" ry="3.5" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="6" y1="12" x2="6" y2="24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="26" y1="12" x2="26" y2="24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <ellipse cx="16" cy="16" rx="10" ry="3.5" fill="currentColor" opacity="0.08"/>
+          <ellipse cx="16" cy="16" rx="10" ry="3.5" stroke="currentColor" stroke-width="1.5"/>
+          <ellipse cx="16" cy="8" rx="10" ry="3.5" fill="currentColor" opacity="0.9"/>
+          <ellipse cx="16" cy="8" rx="10" ry="3.5" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="6" y1="8" x2="6" y2="16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="26" y1="8" x2="26" y2="16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <span class="app-logo-text">DB Manager</span>
+      </span>
       <div style="display:flex;align-items:center;gap:4px">
         <button class="icon-btn" id="dark-mode-btn" title="Toggle dark mode" aria-label="Toggle dark mode">
           <svg id="dark-mode-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -49,6 +63,13 @@
       </div>
 
       <div id="connection-tree" role="tree" aria-label="Connection tree"></div>
+    </div>
+
+    <!-- Update banner — shown only when an update is available -->
+    <div id="update-banner" class="update-banner" hidden>
+      <span class="update-banner-dot"></span>
+      <span class="update-banner-text" id="update-banner-text">Update available</span>
+      <a class="update-banner-link" id="update-banner-link" href="#" target="_blank">Update</a>
     </div>
   </aside>
 

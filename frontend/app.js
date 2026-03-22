@@ -151,6 +151,13 @@ async function init() {
   pyapi('get_ai_config').then(res => {
     if (res.success) state.aiConfig = res.data;
   });
+
+  // Background update check — non-blocking, shows banner if update found
+  pyapi('check_for_updates').then(res => {
+    if (res.success && res.data && res.data.has_update) {
+      showUpdateBanner(res.data.latest, res.data.url);
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -167,6 +174,18 @@ async function loadConnections() {
 function updateConnectionsLabel() {
   const el = document.getElementById('connections-label');
   if (el) el.textContent = `CONNECTIONS`;
+}
+
+function showUpdateBanner(version, url) {
+  const banner = document.getElementById('update-banner');
+  const text = document.getElementById('update-banner-text');
+  const link = document.getElementById('update-banner-link');
+  if (!banner) return;
+  text.textContent = `v${version} available`;
+  if (url) {
+    link.onclick = (e) => { e.preventDefault(); window.pywebview.api.open_url(url); };
+  }
+  banner.removeAttribute('hidden');
 }
 
 // ---------------------------------------------------------------------------

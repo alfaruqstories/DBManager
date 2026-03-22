@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <!-- DB Manager mark: stacked data layers (database) with a grid accent -->
+  <!-- Bottom layer -->
+  <ellipse cx="16" cy="24" rx="10" ry="3.5" fill="currentColor" opacity="0.15"/>
+  <ellipse cx="16" cy="24" rx="10" ry="3.5" stroke="currentColor" stroke-width="1.5"/>
+  <!-- Cylinder body sides -->
+  <line x1="6" y1="12" x2="6" y2="24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="26" y1="12" x2="26" y2="24" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  <!-- Middle layer -->
+  <ellipse cx="16" cy="16" rx="10" ry="3.5" fill="currentColor" opacity="0.08"/>
+  <ellipse cx="16" cy="16" rx="10" ry="3.5" stroke="currentColor" stroke-width="1.5"/>
+  <!-- Top layer (filled cap) -->
+  <ellipse cx="16" cy="8" rx="10" ry="3.5" fill="currentColor" opacity="0.9"/>
+  <ellipse cx="16" cy="8" rx="10" ry="3.5" stroke="currentColor" stroke-width="1.5"/>
+  <!-- Top cylinder body -->
+  <line x1="6" y1="8" x2="6" y2="16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  <line x1="26" y1="8" x2="26" y2="16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+</svg>
