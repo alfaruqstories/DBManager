@@ -1274,6 +1274,10 @@ a:hover {
   width: 360px;
 }
 
+.modal-card--lg {
+  width: 580px;
+}
+
 .modal-header {
   display: flex;
   align-items: center;
@@ -1403,6 +1407,55 @@ a:hover {
   font-size: 12px;
   color: var(--text-secondary);
   margin-bottom: 16px;
+}
+
+/* AI provider row */
+.ai-provider-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.ai-provider-select {
+  flex: 0 0 auto;
+  /* Wide enough for longest name: "Custom / Self-hosted" */
+  min-width: 185px;
+  width: 185px;
+}
+.ai-provider-row .form-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-model-row {
+  display: flex;
+  gap: 8px;
+}
+
+/* Status label next to Provider label */
+.form-label-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.form-label-row .form-label {
+  margin-bottom: 0;
+}
+.ai-status {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.ai-status--running {
+  color: #16a34a;
+}
+[data-theme="dark"] .ai-status--running {
+  color: #4ade80;
+}
+.ai-status--offline {
+  color: var(--text-muted);
+}
+.ai-status--scanning {
+  color: var(--text-muted);
 }
 
 /* --------------------------------------------------------------------------
@@ -1743,3 +1796,163 @@ a:hover {
 .text-secondary { color: var(--text-secondary); }
 .text-muted { color: var(--text-muted); }
 .mono { font-family: var(--font-mono); }
+
+/* ==========================================================================
+   Connect Tab — Color labels, Groups, SSH
+   ========================================================================== */
+
+/* Color dot on sidebar connection nodes */
+.tree-color-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-right: 2px;
+}
+
+/* Group headers in sidebar */
+.tree-group-header {
+  padding: 12px 12px 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+/* Connection color accent bar (left border) */
+.tree-item--conn[data-color] {
+  border-left: 3px solid transparent;
+}
+
+/* Color swatch picker */
+.color-swatches {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.color-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.1s, border-color 0.1s;
+  padding: 0;
+}
+.color-swatch:hover { transform: scale(1.15); }
+.color-swatch.active { border-color: var(--text-primary); }
+
+.color-swatch--none {
+  background: var(--border);
+  position: relative;
+}
+.color-swatch--none::after {
+  content: '×';
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1;
+}
+
+/* Two-column form row */
+.form-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+/* SSH toggle button */
+.ssh-toggle {
+  background: none;
+  border: none;
+  padding: 4px 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: color 0.15s;
+}
+.ssh-toggle:hover { color: var(--text-primary); }
+.ssh-toggle svg { transition: transform 0.15s; }
+.ssh-toggle.open svg { transform: rotate(90deg); }
+
+/* SSH section content */
+.ssh-section {
+  margin-top: 10px;
+  padding: 12px;
+  background: var(--active-bg);
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.ssh-section[hidden] { display: none; }
+.ssh-section .form-group--nested { margin-bottom: 10px; }
+.ssh-section .form-group--nested:last-child { margin-bottom: 0; }
+
+.ssh-enable-row {
+  margin-bottom: 12px;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+.checkbox-label input[type="checkbox"] { cursor: pointer; }
+
+.form-label-hint {
+  font-weight: 400;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+/* Connect tab — color badge */
+.connect-color-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+/* Connect tab — group badge */
+.connect-group-badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 10px;
+  font-size: 11px;
+  background: var(--active-bg);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+/* SSH info row in connect tab */
+.connect-ssh-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  background: #1d4ed820;
+  border: 1px solid #3b82f630;
+  color: #3b82f6;
+}

@@ -10,7 +10,7 @@
 // State
 // ---------------------------------------------------------------------------
 const state = {
-  connections: [],          // [{id, name, type}]
+  connections: [],          // [{id, name, type, color, group}]
   expanded: {
     conns: new Set(),       // expanded conn ids
     dbs: new Map(),         // connId -> Set of expanded db names
@@ -136,12 +136,19 @@ function updateDarkModeIcon() {
 // Initialisation
 // ---------------------------------------------------------------------------
 async function init() {
+  if (window._dbmInitDone) return;
+  window._dbmInitDone = true;
+
   initDarkMode();
   bindStaticEvents();
   bindKeyboardShortcuts();
 
-  const typesRes = await pyapi('get_db_types');
-  if (typesRes.success) loadDbCatalogue(typesRes.data);
+  try {
+    const typesRes = await pyapi('get_db_types');
+    if (typesRes.success) loadDbCatalogue(typesRes.data);
+  } catch (e) {
+    console.error('get_db_types failed:', e);
+  }
 
   await loadConnections();
 
@@ -150,14 +157,13 @@ async function init() {
 
   pyapi('get_ai_config').then(res => {
     if (res.success) state.aiConfig = res.data;
-  });
+  }).catch(() => {});
 
-  // Background update check — non-blocking, shows banner if update found
   pyapi('check_for_updates').then(res => {
     if (res.success && res.data && res.data.has_update) {
       showUpdateBanner(res.data.latest, res.data.url);
     }
-  });
+  }).catch(() => {});
 }
 
 // ---------------------------------------------------------------------------
@@ -216,10 +222,22 @@ function bindStaticEvents() {
   document.getElementById('edit-test-btn').addEventListener('click', testEditConnection);
   document.getElementById('edit-save-btn').addEventListener('click', saveEditConnection);
   document.getElementById('save-settings-btn').addEventListener('click', saveSettings);
+  document.getElementById('ai-provider-select').addEventListener('change', e => selectAiProvider(e.target.value));
 
   document.getElementById('conn-type-select').addEventListener('change', e => {
     const uriField = document.getElementById('conn-uri-input');
     uriField.placeholder = URI_PLACEHOLDERS[e.target.value] || URI_PLACEHOLDERS.default || '';
+    autoAssignColor(e.target.value);
+    autoGenerateName();
+  });
+
+  document.getElementById('conn-uri-input').addEventListener('input', () => {
+    autoGenerateName();
+  });
+
+  document.getElementById('conn-name-input').addEventListener('input', e => {
+    // User typed manually — stop auto-filling
+    e.target.dataset.autoFilled = 'false';
   });
 }
 
@@ -304,7 +322,27 @@ function renderSidebar() {
     return;
   }
 
-  tree.innerHTML = filtered.map(conn => renderConnectionNode(conn)).join('');
+  // Group connections by their group field
+  const grouped = new Map(); // group name -> [conn]
+  for (const conn of filtered) {
+    const g = conn.group || '';
+    if (!grouped.has(g)) grouped.set(g, []);
+    grouped.get(g).push(conn);
+  }
+
+  // Render: ungrouped first, then named groups alphabetically
+  const ungrouped = grouped.get('') || [];
+  const namedGroups = [...grouped.entries()]
+    .filter(([g]) => g !== '')
+    .sort(([a], [b]) => a.localeCompare(b));
+
+  let html = ungrouped.map(conn => renderConnectionNode(conn)).join('');
+  for (const [groupName, conns] of namedGroups) {
+    html += `<div class="tree-group-header">${escapeHtml(groupName)}</div>`;
+    html += conns.map(conn => renderConnectionNode(conn)).join('');
+  }
+
+  tree.innerHTML = html;
 }
 
 function renderConnectionNode(conn) {
@@ -312,6 +350,10 @@ function renderConnectionNode(conn) {
   const isActive   = state.active.connId === conn.id;
   const iconClass  = DB_ICON_MAP[conn.type] || 'tree-icon--default';
   const iconLabel  = DB_ICON_LABEL[conn.type] || conn.type.slice(0, 2).toUpperCase();
+  const colorStyle = conn.color ? `border-left:3px solid ${escapeAttr(conn.color)};padding-left:9px;` : '';
+  const colorDot   = conn.color
+    ? `<span class="tree-color-dot" style="background:${escapeAttr(conn.color)}"></span>`
+    : '';
 
   let childrenHtml = '';
   if (isExpanded) {
@@ -328,6 +370,7 @@ function renderConnectionNode(conn) {
   return `
     <div class="tree-item tree-item--conn${isActive && !state.active.db ? ' active' : ''}"
          data-conn-id="${escapeAttr(conn.id)}"
+         style="${colorStyle}"
          onclick="handleConnClick(event, '${escapeAttr(conn.id)}')">
       <span class="tree-expand${isExpanded ? ' expanded' : ''}"
             onclick="event.stopPropagation(); toggleConn('${escapeAttr(conn.id)}')">
@@ -335,6 +378,7 @@ function renderConnectionNode(conn) {
           <path d="M2 1 L6 4 L2 7 Z"/>
         </svg>
       </span>
+      ${colorDot}
       <span class="tree-icon ${iconClass}">${escapeHtml(iconLabel)}</span>
       <span class="tree-label">${escapeHtml(conn.name)}</span>
       <span class="tree-badge">${escapeHtml(conn.type)}</span>
@@ -510,7 +554,7 @@ async function renderWelcome(area) {
   if (!section) return;
 
   if (!res.success || !res.data || res.data.length === 0) {
-    section.innerHTML = '';
+    section.innerHTML = `<div style="font-size:12px;color:var(--text-muted);padding:0 0 12px">No local databases detected.</div>`;
     return;
   }
 
@@ -621,13 +665,23 @@ function renderConnectTab() {
   const conn = state.connections.find(c => c.id === state.active.connId);
   if (!conn) return '<div class="empty-state">Connection not found.</div>';
 
+  const colorDot = conn.color
+    ? `<span class="connect-color-dot" style="background:${escapeAttr(conn.color)}"></span>`
+    : '';
+  const groupBadge = conn.group
+    ? `<span class="connect-group-badge">${escapeHtml(conn.group)}</span>`
+    : '';
+
   return `
     <div class="connect-tab">
       <div class="connect-header">
-        <h2>${escapeHtml(conn.name)}</h2>
-        <span class="status-badge status-badge--connected" id="conn-status-badge">
-          <span class="status-dot"></span> Connected
-        </span>
+        <h2>${colorDot}${escapeHtml(conn.name)}</h2>
+        <div style="display:flex;align-items:center;gap:8px">
+          ${groupBadge}
+          <span class="status-badge status-badge--connected" id="conn-status-badge">
+            <span class="status-dot"></span> Connected
+          </span>
+        </div>
       </div>
       <div class="connect-meta">
         <div class="connect-meta-row">
@@ -642,13 +696,23 @@ function renderConnectTab() {
           <span class="meta-label">Collection</span>
           <span class="meta-value">${escapeHtml(state.active.collection || '—')}</span>
         </div>
+        ${conn.group ? `
+        <div class="connect-meta-row">
+          <span class="meta-label">Group</span>
+          <span class="meta-value">${escapeHtml(conn.group)}</span>
+        </div>` : ''}
       </div>
       <div class="connect-actions">
         <button class="btn btn-ghost" onclick="testConnById('${escapeAttr(conn.id)}')">Test Connection</button>
         <button class="btn btn-secondary" onclick="openEditConnectionModal('${escapeAttr(conn.id)}')">Edit</button>
+        <button class="btn btn-ghost" onclick="duplicateConnection('${escapeAttr(conn.id)}')">Duplicate</button>
         <button class="btn btn-danger" onclick="deleteConnection('${escapeAttr(conn.id)}')">Delete</button>
       </div>
       <div id="conn-test-result" class="test-result-area" hidden style="margin-top:12px"></div>
+      <div class="connect-import-export" style="margin-top:20px;display:flex;gap:8px">
+        <button class="btn btn-secondary btn--sm" onclick="exportConnections()">Export All Connections…</button>
+        <button class="btn btn-secondary btn--sm" onclick="importConnections()">Import Connections…</button>
+      </div>
     </div>
   `;
 }
@@ -1142,18 +1206,23 @@ function renderQueryHistoryList() {
     return;
   }
 
-  list.innerHTML = `<div class="query-history-list">${items.map(item => `
-    <div class="history-item" onclick="applyHistoryItem(${JSON.stringify(escapeHtml(item.query || '')).replace(/'/g, "&#39;")})">
+  list.innerHTML = `<div class="query-history-list">${items.map((item, i) => `
+    <div class="history-item" data-history-idx="${i}">
       <span class="history-prompt">${escapeHtml(item.prompt || item.query || '')}</span>
       <span class="history-db">${escapeHtml(item.collection || '')}</span>
       <span class="history-time">${formatRelativeTime(item.timestamp)}</span>
     </div>
   `).join('')}</div>`;
-}
 
-function applyHistoryItem(query) {
-  const editor = document.getElementById('query-editor');
-  if (editor) editor.value = query;
+  // Bind via event delegation — safe, no inline data
+  list.querySelectorAll('.history-item[data-history-idx]').forEach(el => {
+    el.addEventListener('click', () => {
+      const idx = parseInt(el.dataset.historyIdx, 10);
+      const q = (items[idx] || {}).query || '';
+      const editor = document.getElementById('query-editor');
+      if (editor) editor.value = q;
+    });
+  });
 }
 
 function formatRelativeTime(isoStr) {
@@ -1330,6 +1399,55 @@ function formatBytes(bytes) {
 }
 
 // ---------------------------------------------------------------------------
+// Auto-name / auto-color helpers for new connection modal
+// ---------------------------------------------------------------------------
+const DB_TYPE_COLORS = {
+  mongodb: '#22c55e',    // green
+  mongo: '#22c55e',
+  postgresql: '#3b82f6', // blue
+  postgres: '#3b82f6',
+  mysql: '#f97316',      // orange
+  mariadb: '#f97316',
+  redis: '#ef4444',      // red
+  mssql: '#a855f7',      // purple
+  sqlserver: '#a855f7',
+  sqlite: '',            // no color
+};
+
+function autoAssignColor(dbType) {
+  // Only auto-assign if user hasn't manually picked a color
+  const current = getSelectedSwatch('conn-color-swatches');
+  if (current !== '' && current !== undefined) return; // user already picked
+  const color = DB_TYPE_COLORS[dbType] || '';
+  selectColorSwatch('conn-color-swatches', color);
+}
+
+function autoGenerateName() {
+  const nameEl = document.getElementById('conn-name-input');
+  if (!nameEl) return;
+  // Only auto-fill if the field is empty or was previously auto-filled
+  const uri = (document.getElementById('conn-uri-input').value || '').trim();
+  const dbType = document.getElementById('conn-type-select').value;
+  if (!uri) {
+    if (nameEl.dataset.autoFilled === 'true') nameEl.value = '';
+    return;
+  }
+  let host = '';
+  try {
+    // Parse host from URI like mongodb://user:pass@host:port/db
+    const match = uri.match(/^[a-z+]+:\/\/(?:[^@]+@)?([^/:?#]+)/i);
+    if (match) host = match[1];
+  } catch (_) {}
+  const label = (ALL_DB_OPTIONS.find(d => d.id === dbType) || {}).name || dbType;
+  const name = host ? `${label} @ ${host}` : label;
+  // Only set if empty or previously auto-filled
+  if (!nameEl.value || nameEl.dataset.autoFilled === 'true') {
+    nameEl.value = name;
+    nameEl.dataset.autoFilled = 'true';
+  }
+}
+
+// ---------------------------------------------------------------------------
 // New Connection Modal
 // ---------------------------------------------------------------------------
 function openNewConnectionModal() {
@@ -1347,7 +1465,12 @@ function openNewConnectionModal() {
 
   document.getElementById('conn-uri-input').placeholder = URI_PLACEHOLDERS.mongodb || '';
   document.getElementById('conn-uri-input').value = '';
-  document.getElementById('conn-name-input').value = '';
+  const nameInput = document.getElementById('conn-name-input');
+  nameInput.value = '';
+  nameInput.dataset.autoFilled = 'true';
+  document.getElementById('conn-group-input').value = '';
+  selectColorSwatch('conn-color-swatches', '');
+  resetSshSection('new');
 
   const result = document.getElementById('test-result-area');
   result.setAttribute('hidden', '');
@@ -1384,17 +1507,20 @@ async function testNewConnection() {
 }
 
 async function saveNewConnection() {
-  const dbType = document.getElementById('conn-type-select').value;
-  const uri    = document.getElementById('conn-uri-input').value.trim();
-  const name   = document.getElementById('conn-name-input').value.trim() || `${dbType} connection`;
-  const btn    = document.getElementById('save-conn-btn');
+  const dbType  = document.getElementById('conn-type-select').value;
+  const uri     = document.getElementById('conn-uri-input').value.trim();
+  const name    = document.getElementById('conn-name-input').value.trim() || `${dbType} connection`;
+  const color   = getSelectedSwatch('conn-color-swatches');
+  const group   = document.getElementById('conn-group-input').value.trim();
+  const ssh     = getSshConfig('new');
+  const btn     = document.getElementById('save-conn-btn');
 
   if (!uri) { toast('Enter a URI first.', 'error'); return; }
 
   btn.disabled = true;
   btn.textContent = 'Saving…';
 
-  const res = await pyapi('add_connection', name, dbType, uri);
+  const res = await pyapi('add_connection', name, dbType, uri, color, group, ssh);
   btn.disabled = false;
   btn.textContent = 'Save & Connect';
 
@@ -1431,10 +1557,28 @@ async function openEditConnectionModal(connId) {
   const res = await pyapi('get_connection_detail', connId);
   if (!res.success) { toast(`Cannot load connection: ${res.error}`, 'error'); return; }
 
-  const { id, name, uri } = res.data;
+  const { id, name, uri, color, group, ssh } = res.data;
   document.getElementById('edit-conn-id').value = id;
   document.getElementById('edit-conn-name').value = name;
   document.getElementById('edit-conn-uri').value = uri;
+  document.getElementById('edit-conn-group').value = group || '';
+  selectColorSwatch('edit-color-swatches', color || '');
+
+  // Populate SSH fields
+  if (ssh && ssh.enabled) {
+    const section = document.getElementById('edit-ssh-section');
+    const toggle = section && section.previousElementSibling;
+    if (section) section.removeAttribute('hidden');
+    if (toggle) toggle.classList.add('open');
+    document.getElementById('edit-ssh-enabled').checked = !!ssh.enabled;
+    document.getElementById('edit-ssh-host').value = ssh.host || '';
+    document.getElementById('edit-ssh-port').value = ssh.port || 22;
+    document.getElementById('edit-ssh-user').value = ssh.user || '';
+    document.getElementById('edit-ssh-key').value = ssh.key_path || '';
+    document.getElementById('edit-ssh-pass').value = ssh.password === '__stored__' ? '' : (ssh.password || '');
+  } else {
+    resetSshSection('edit');
+  }
 
   const result = document.getElementById('edit-test-result-area');
   result.setAttribute('hidden', '');
@@ -1474,12 +1618,15 @@ async function saveEditConnection() {
   const connId = document.getElementById('edit-conn-id').value;
   const name   = document.getElementById('edit-conn-name').value.trim();
   const uri    = document.getElementById('edit-conn-uri').value.trim();
+  const color  = getSelectedSwatch('edit-color-swatches');
+  const group  = document.getElementById('edit-conn-group').value.trim();
+  const ssh    = getSshConfig('edit');
   const btn    = document.getElementById('edit-save-btn');
 
   btn.disabled = true;
   btn.textContent = 'Saving…';
 
-  const res = await pyapi('update_connection', connId, name, uri);
+  const res = await pyapi('update_connection', connId, name, uri, color, group, ssh);
   btn.disabled = false;
   btn.textContent = 'Save';
 
@@ -1526,27 +1673,222 @@ function deleteConnection(connId) {
 }
 
 // ---------------------------------------------------------------------------
-// Settings Modal
+// Color swatch helpers
 // ---------------------------------------------------------------------------
-function openSettingsModal() {
-  document.getElementById('ai-endpoint').value = state.aiConfig.endpoint || '';
-  document.getElementById('ai-model').value = state.aiConfig.model || 'gpt-4o';
+function selectColorSwatch(containerId, color) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  container.querySelectorAll('.color-swatch').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.color === color);
+  });
+}
+
+function getSelectedSwatch(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return '';
+  const active = container.querySelector('.color-swatch.active');
+  return active ? (active.dataset.color || '') : '';
+}
+
+// ---------------------------------------------------------------------------
+// SSH section helpers
+// ---------------------------------------------------------------------------
+function toggleSshSection(sectionId, toggleBtn) {
+  const section = document.getElementById(sectionId);
+  if (!section) return;
+  const hidden = section.hasAttribute('hidden');
+  if (hidden) {
+    section.removeAttribute('hidden');
+    toggleBtn.classList.add('open');
+  } else {
+    section.setAttribute('hidden', '');
+    toggleBtn.classList.remove('open');
+  }
+}
+
+function resetSshSection(prefix) {
+  const section = document.getElementById(`${prefix}-ssh-section`);
+  if (section) section.setAttribute('hidden', '');
+  const toggle = section && section.previousElementSibling;
+  if (toggle) toggle.classList.remove('open');
+  const enabled = document.getElementById(`${prefix}-ssh-enabled`);
+  if (enabled) enabled.checked = false;
+  ['host', 'port', 'user', 'key', 'pass'].forEach(f => {
+    const el = document.getElementById(`${prefix}-ssh-${f}`);
+    if (el) el.value = f === 'port' ? '22' : '';
+  });
+}
+
+function getSshConfig(prefix) {
+  const enabled = document.getElementById(`${prefix}-ssh-enabled`);
+  if (!enabled || !enabled.checked) return null;
+  return {
+    enabled: true,
+    host:     (document.getElementById(`${prefix}-ssh-host`) || {}).value || '',
+    port:     parseInt((document.getElementById(`${prefix}-ssh-port`) || {}).value || '22', 10),
+    user:     (document.getElementById(`${prefix}-ssh-user`) || {}).value || '',
+    key_path: (document.getElementById(`${prefix}-ssh-key`) || {}).value || '',
+    password: (document.getElementById(`${prefix}-ssh-pass`) || {}).value || '',
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Duplicate connection
+// ---------------------------------------------------------------------------
+async function duplicateConnection(connId) {
+  const res = await pyapi('get_connection_detail', connId);
+  if (!res.success) { toast('Cannot load connection details.', 'error'); return; }
+  const { name, type, uri, color, group, ssh } = res.data;
+  openNewConnectionModal();
+  document.getElementById('conn-name-input').value = `${name} (copy)`;
+  document.getElementById('conn-uri-input').value = uri;
+  document.getElementById('conn-group-input').value = group || '';
+  const typeEl = document.getElementById('conn-type-select');
+  if (typeEl) typeEl.value = type;
+  selectColorSwatch('conn-color-swatches', color || '');
+  if (ssh && ssh.enabled) {
+    const section = document.getElementById('new-ssh-section');
+    const toggle = section && section.previousElementSibling;
+    if (section) section.removeAttribute('hidden');
+    if (toggle) toggle.classList.add('open');
+    document.getElementById('conn-ssh-enabled').checked = true;
+    document.getElementById('conn-ssh-host').value = ssh.host || '';
+    document.getElementById('conn-ssh-port').value = ssh.port || 22;
+    document.getElementById('conn-ssh-user').value = ssh.user || '';
+    document.getElementById('conn-ssh-key').value = ssh.key_path || '';
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Export / Import connections
+// ---------------------------------------------------------------------------
+async function exportConnections() {
+  const res = await pyapi('export_connections');
+  if (!res.success) { toast(`Export failed: ${res.error}`, 'error'); return; }
+
+  const pathRes = await pyapi('choose_export_path', 'connections.dbmanager');
+  if (!pathRes.success || !pathRes.data) return;
+
+  const writeRes = await pyapi('write_file', pathRes.data, res.data);
+  if (writeRes.success) {
+    toast('Connections exported.', 'success');
+  } else {
+    toast(`Failed to write file: ${writeRes.error}`, 'error');
+  }
+}
+
+async function importConnections() {
+  const pathRes = await pyapi('choose_import_path');
+  if (!pathRes.success || !pathRes.data) return;
+
+  const fileRes = await pyapi('read_file', pathRes.data);
+  if (!fileRes.success) { toast(`Cannot read file: ${fileRes.error}`, 'error'); return; }
+
+  const res = await pyapi('import_connections', fileRes.data);
+  if (res.success) {
+    const count = res.data ? res.data.length : 0;
+    toast(`Imported ${count} connection${count !== 1 ? 's' : ''}.`, 'success');
+    await loadConnections();
+    renderSidebar();
+    updateConnectionsLabel();
+  } else {
+    toast(`Import failed: ${res.error}`, 'error');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Settings Modal — AI provider picker
+// ---------------------------------------------------------------------------
+
+let _aiProviders = [];   // cached from scan
+
+async function openSettingsModal() {
   document.getElementById('ai-key').value = '';
+  document.getElementById('ai-provider-status').textContent = 'Scanning…';
+  document.getElementById('ai-provider-status').className = 'ai-status ai-status--scanning';
   openModal('settings-modal');
+
+  const res = await pyapi('scan_ai_providers');
+  _aiProviders = res.success ? res.data : [];
+
+  // Populate provider dropdown
+  const sel = document.getElementById('ai-provider-select');
+  sel.innerHTML = _aiProviders.map(p =>
+    `<option value="${escapeAttr(p.id)}">${escapeHtml(p.name)}</option>`
+  ).join('');
+
+  // Select saved provider, or first detected local, or first in list
+  const savedId = state.aiConfig.provider || '';
+  const detectedId = (_aiProviders.find(p => p.detected) || {}).id || '';
+  sel.value = savedId || detectedId || (_aiProviders[0] || {}).id || '';
+
+  selectAiProvider(sel.value);
+}
+
+function selectAiProvider(providerId) {
+  const provider = _aiProviders.find(p => p.id === providerId);
+  if (!provider) return;
+
+  // Status badge
+  const statusEl = document.getElementById('ai-provider-status');
+  if (provider.detected) {
+    statusEl.textContent = '● Running';
+    statusEl.className = 'ai-status ai-status--running';
+  } else if (provider.id === 'custom' || provider.id === 'openai' || provider.id === 'anthropic' || provider.id === 'groq' || provider.id === 'openrouter') {
+    statusEl.textContent = '';
+    statusEl.className = 'ai-status';
+  } else {
+    statusEl.textContent = '○ Not detected';
+    statusEl.className = 'ai-status ai-status--offline';
+  }
+
+  // Endpoint
+  const endpointEl = document.getElementById('ai-endpoint');
+  // Only overwrite if provider changed (don't clear user-edited endpoint)
+  if (provider.endpoint) {
+    endpointEl.value = (providerId === (state.aiConfig.provider || ''))
+      ? (state.aiConfig.endpoint || provider.endpoint)
+      : provider.endpoint;
+  } else if (providerId === (state.aiConfig.provider || '')) {
+    endpointEl.value = state.aiConfig.endpoint || '';
+  } else {
+    endpointEl.value = '';
+  }
+
+  // Models
+  const modelSel = document.getElementById('ai-model-select');
+  const modelCustom = document.getElementById('ai-model-custom');
+  const models = provider.models || [];
+
+  if (models.length > 0) {
+    modelSel.style.display = '';
+    modelCustom.style.display = 'none';
+    modelSel.innerHTML = models.map(m => `<option value="${escapeAttr(m)}">${escapeHtml(m)}</option>`).join('');
+    const saved = state.aiConfig.model || '';
+    modelSel.value = (saved && models.includes(saved)) ? saved : models[0];
+  } else {
+    modelSel.style.display = 'none';
+    modelCustom.style.display = '';
+    modelCustom.value = (providerId === (state.aiConfig.provider || '')) ? (state.aiConfig.model || '') : '';
+  }
 }
 
 async function saveSettings() {
   const endpoint = document.getElementById('ai-endpoint').value.trim();
   const key      = document.getElementById('ai-key').value.trim();
-  const model    = document.getElementById('ai-model').value.trim() || 'gpt-4o';
+  const select   = document.getElementById('ai-model-select');
+  const custom   = document.getElementById('ai-model-custom');
+  const model    = (select.style.display !== 'none' ? select.value : custom.value).trim() || 'gpt-4o';
+  const provSel  = document.getElementById('ai-provider-select');
+  const provider = provSel ? provSel.value : '';
   const btn      = document.getElementById('save-settings-btn');
 
   btn.disabled = true;
-  const res = await pyapi('save_ai_config', endpoint, key, model);
+  const res = await pyapi('save_ai_config', endpoint, key, model, provider);
   btn.disabled = false;
 
   if (res.success) {
-    state.aiConfig = { endpoint, model, has_key: state.aiConfig.has_key || !!key };
+    state.aiConfig = { endpoint, model, provider, has_key: state.aiConfig.has_key || !!key };
     closeModal('settings-modal');
     toast('Settings saved.', 'success');
   } else {
@@ -1676,12 +2018,11 @@ function escapeAttr(str) {
 // Boot
 // ---------------------------------------------------------------------------
 if (typeof window !== 'undefined') {
-  if (window.pywebview !== undefined) {
-    // Only listen for pywebviewready — the API methods are not bound until
-    // that event fires, so calling init() early via window.pywebview.api
-    // check causes get_db_types() to throw and leaves DB_CATALOGUE empty.
-    window.addEventListener('pywebviewready', init);
-  } else {
-    window.addEventListener('DOMContentLoaded', init);
-  }
+  // Always listen for pywebviewready (PyWebView environment).
+  // Also listen for DOMContentLoaded as fallback (dev in browser).
+  // _dbmInitDone guard in init() prevents double-run.
+  window.addEventListener('pywebviewready', init);
+  window.addEventListener('DOMContentLoaded', () => {
+    if (!window.pywebview) init(); // only in browser dev mode
+  });
 }

@@ -106,9 +106,67 @@
         <textarea id="conn-uri-input" class="form-textarea" rows="3" placeholder="mongodb://localhost:27017/" spellcheck="false"></textarea>
       </div>
 
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="conn-name-input">Connection Name</label>
+          <input type="text" id="conn-name-input" class="form-input" placeholder="My Database" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="conn-group-input">Group / Folder</label>
+          <input type="text" id="conn-group-input" class="form-input" placeholder="e.g. Production" />
+        </div>
+      </div>
+
       <div class="form-group">
-        <label class="form-label" for="conn-name-input">Connection Name</label>
-        <input type="text" id="conn-name-input" class="form-input" placeholder="My Database" />
+        <label class="form-label">Color Label</label>
+        <div class="color-swatches" id="conn-color-swatches">
+          <button type="button" class="color-swatch color-swatch--none active" data-color="" title="None" onclick="selectColorSwatch('conn-color-swatches', '')"></button>
+          <button type="button" class="color-swatch" style="background:#ef4444" data-color="#ef4444" title="Red (Production)" onclick="selectColorSwatch('conn-color-swatches', '#ef4444')"></button>
+          <button type="button" class="color-swatch" style="background:#f97316" data-color="#f97316" title="Orange (Staging)" onclick="selectColorSwatch('conn-color-swatches', '#f97316')"></button>
+          <button type="button" class="color-swatch" style="background:#eab308" data-color="#eab308" title="Yellow (Testing)" onclick="selectColorSwatch('conn-color-swatches', '#eab308')"></button>
+          <button type="button" class="color-swatch" style="background:#22c55e" data-color="#22c55e" title="Green (Development)" onclick="selectColorSwatch('conn-color-swatches', '#22c55e')"></button>
+          <button type="button" class="color-swatch" style="background:#3b82f6" data-color="#3b82f6" title="Blue (Local)" onclick="selectColorSwatch('conn-color-swatches', '#3b82f6')"></button>
+          <button type="button" class="color-swatch" style="background:#a855f7" data-color="#a855f7" title="Purple" onclick="selectColorSwatch('conn-color-swatches', '#a855f7')"></button>
+          <button type="button" class="color-swatch" style="background:#ec4899" data-color="#ec4899" title="Pink" onclick="selectColorSwatch('conn-color-swatches', '#ec4899')"></button>
+        </div>
+      </div>
+
+      <!-- SSH Tunnel section -->
+      <div class="form-group">
+        <button type="button" class="ssh-toggle" onclick="toggleSshSection('new-ssh-section', this)">
+          <svg width="10" height="10" viewBox="0 0 8 8" fill="currentColor"><path d="M2 1 L6 4 L2 7 Z"/></svg>
+          SSH Tunnel
+        </button>
+        <div id="new-ssh-section" class="ssh-section" hidden>
+          <div class="ssh-enable-row">
+            <label class="checkbox-label">
+              <input type="checkbox" id="conn-ssh-enabled" />
+              Enable SSH tunnel
+            </label>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group form-group--nested">
+              <label class="form-label" for="conn-ssh-host">SSH Host</label>
+              <input type="text" id="conn-ssh-host" class="form-input" placeholder="bastion.example.com" />
+            </div>
+            <div class="form-group form-group--nested">
+              <label class="form-label" for="conn-ssh-port">SSH Port</label>
+              <input type="number" id="conn-ssh-port" class="form-input" placeholder="22" value="22" min="1" max="65535" />
+            </div>
+          </div>
+          <div class="form-group form-group--nested">
+            <label class="form-label" for="conn-ssh-user">SSH Username</label>
+            <input type="text" id="conn-ssh-user" class="form-input" placeholder="ubuntu" />
+          </div>
+          <div class="form-group form-group--nested">
+            <label class="form-label" for="conn-ssh-key">Private Key Path</label>
+            <input type="text" id="conn-ssh-key" class="form-input" placeholder="~/.ssh/id_rsa" />
+          </div>
+          <div class="form-group form-group--nested">
+            <label class="form-label" for="conn-ssh-pass">SSH Password <span class="form-label-hint">(if no key)</span></label>
+            <input type="password" id="conn-ssh-pass" class="form-input" placeholder="leave blank to use key or agent" />
+          </div>
+        </div>
       </div>
 
       <div id="test-result-area" class="test-result-area" hidden></div>
@@ -139,13 +197,72 @@
     <div class="modal-body">
       <input type="hidden" id="edit-conn-id" />
       <div class="form-group">
-        <label class="form-label" for="edit-conn-name">Connection Name</label>
-        <input type="text" id="edit-conn-name" class="form-input" />
-      </div>
-      <div class="form-group">
         <label class="form-label" for="edit-conn-uri">URI / Connection String</label>
         <textarea id="edit-conn-uri" class="form-textarea" rows="3" spellcheck="false"></textarea>
       </div>
+      <div class="form-row-2">
+        <div class="form-group">
+          <label class="form-label" for="edit-conn-name">Connection Name</label>
+          <input type="text" id="edit-conn-name" class="form-input" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="edit-conn-group">Group / Folder</label>
+          <input type="text" id="edit-conn-group" class="form-input" placeholder="e.g. Production" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Color Label</label>
+        <div class="color-swatches" id="edit-color-swatches">
+          <button type="button" class="color-swatch color-swatch--none active" data-color="" title="None" onclick="selectColorSwatch('edit-color-swatches', '')"></button>
+          <button type="button" class="color-swatch" style="background:#ef4444" data-color="#ef4444" title="Red (Production)" onclick="selectColorSwatch('edit-color-swatches', '#ef4444')"></button>
+          <button type="button" class="color-swatch" style="background:#f97316" data-color="#f97316" title="Orange (Staging)" onclick="selectColorSwatch('edit-color-swatches', '#f97316')"></button>
+          <button type="button" class="color-swatch" style="background:#eab308" data-color="#eab308" title="Yellow (Testing)" onclick="selectColorSwatch('edit-color-swatches', '#eab308')"></button>
+          <button type="button" class="color-swatch" style="background:#22c55e" data-color="#22c55e" title="Green (Development)" onclick="selectColorSwatch('edit-color-swatches', '#22c55e')"></button>
+          <button type="button" class="color-swatch" style="background:#3b82f6" data-color="#3b82f6" title="Blue (Local)" onclick="selectColorSwatch('edit-color-swatches', '#3b82f6')"></button>
+          <button type="button" class="color-swatch" style="background:#a855f7" data-color="#a855f7" title="Purple" onclick="selectColorSwatch('edit-color-swatches', '#a855f7')"></button>
+          <button type="button" class="color-swatch" style="background:#ec4899" data-color="#ec4899" title="Pink" onclick="selectColorSwatch('edit-color-swatches', '#ec4899')"></button>
+        </div>
+      </div>
+
+      <!-- SSH Tunnel section -->
+      <div class="form-group">
+        <button type="button" class="ssh-toggle" onclick="toggleSshSection('edit-ssh-section', this)">
+          <svg width="10" height="10" viewBox="0 0 8 8" fill="currentColor"><path d="M2 1 L6 4 L2 7 Z"/></svg>
+          SSH Tunnel
+        </button>
+        <div id="edit-ssh-section" class="ssh-section" hidden>
+          <div class="ssh-enable-row">
+            <label class="checkbox-label">
+              <input type="checkbox" id="edit-ssh-enabled" />
+              Enable SSH tunnel
+            </label>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group form-group--nested">
+              <label class="form-label" for="edit-ssh-host">SSH Host</label>
+              <input type="text" id="edit-ssh-host" class="form-input" placeholder="bastion.example.com" />
+            </div>
+            <div class="form-group form-group--nested">
+              <label class="form-label" for="edit-ssh-port">SSH Port</label>
+              <input type="number" id="edit-ssh-port" class="form-input" placeholder="22" value="22" min="1" max="65535" />
+            </div>
+          </div>
+          <div class="form-group form-group--nested">
+            <label class="form-label" for="edit-ssh-user">SSH Username</label>
+            <input type="text" id="edit-ssh-user" class="form-input" placeholder="ubuntu" />
+          </div>
+          <div class="form-group form-group--nested">
+            <label class="form-label" for="edit-ssh-key">Private Key Path</label>
+            <input type="text" id="edit-ssh-key" class="form-input" placeholder="~/.ssh/id_rsa" />
+          </div>
+          <div class="form-group form-group--nested">
+            <label class="form-label" for="edit-ssh-pass">SSH Password <span class="form-label-hint">(if no key)</span></label>
+            <input type="password" id="edit-ssh-pass" class="form-input" placeholder="leave blank to use key or agent" />
+          </div>
+        </div>
+      </div>
+
       <div id="edit-test-result-area" class="test-result-area" hidden></div>
     </div>
 
@@ -161,7 +278,7 @@
      Settings Modal
      ================================================================= -->
 <div id="settings-modal" class="modal-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
-  <div class="modal-card">
+  <div class="modal-card modal-card--lg">
     <div class="modal-header">
       <h2 class="modal-title" id="settings-title">Settings</h2>
       <button class="icon-btn modal-close" data-close="settings-modal" aria-label="Close">
@@ -173,21 +290,31 @@
 
     <div class="modal-body">
       <h3 class="settings-section-title">AI Configuration</h3>
-      <p class="settings-hint">Connect to OpenAI or any compatible endpoint (Ollama, LM Studio, etc.)</p>
 
       <div class="form-group">
-        <label class="form-label" for="ai-endpoint">API Endpoint URL</label>
-        <input type="url" id="ai-endpoint" class="form-input" placeholder="https://api.openai.com/v1" />
+        <div class="form-label-row">
+          <label class="form-label" for="ai-provider-select">Provider</label>
+          <span id="ai-provider-status" class="ai-status"></span>
+        </div>
+        <div class="ai-provider-row">
+          <select id="ai-provider-select" class="form-select ai-provider-select">
+            <option value="">Loading…</option>
+          </select>
+          <input type="url" id="ai-endpoint" class="form-input" placeholder="https://api.openai.com/v1" />
+        </div>
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="ai-key">API Key</label>
-        <input type="password" id="ai-key" class="form-input" placeholder="sk-… (leave blank to keep existing)" />
+        <label class="form-label" for="ai-key">API Key <span class="form-label-hint">(leave blank to keep existing)</span></label>
+        <input type="password" id="ai-key" class="form-input" placeholder="sk-…" />
       </div>
 
       <div class="form-group">
-        <label class="form-label" for="ai-model">Model</label>
-        <input type="text" id="ai-model" class="form-input" placeholder="gpt-4o" />
+        <label class="form-label" for="ai-model-select">Model</label>
+        <div class="ai-model-row">
+          <select id="ai-model-select" class="form-select" style="flex:1"></select>
+          <input type="text" id="ai-model-custom" class="form-input" placeholder="or type model name" style="flex:1" />
+        </div>
       </div>
     </div>
 

@@ -57,50 +57,90 @@ class API:
             return _err(str(e))
 
     def get_connection_detail(self, conn_id: str) -> Dict:
-        """Return full {id, name, type, uri} for edit modal."""
+        """Return full {id, name, type, uri, color, group, ssh} for edit modal."""
         try:
             record = self._storage.get(conn_id)
             if record is None:
                 return _err(f"Connection '{conn_id}' not found")
-            return _ok(record)
+            # Don't expose SSH password to frontend — replace with a sentinel
+            safe = dict(record)
+            if safe.get("ssh") and safe["ssh"].get("password"):
+                ssh = dict(safe["ssh"])
+                ssh["password"] = "__stored__"
+                safe["ssh"] = ssh
+            return _ok(safe)
         except Exception as e:
             return _err(str(e))
 
-    def add_connection(self, name: str, db_type: str, uri: str) -> Dict:
+    def add_connection(
+        self,
+        name: str,
+        db_type: str,
+        uri: str,
+        color: str = "",
+        group: str = "",
+        ssh_config: Optional[Dict] = None,
+    ) -> Dict:
         """
         Test the connection first, then persist it.
-        Returns {id, name, type} on success.
+        Returns {id, name, type, color, group} on success.
         """
         try:
             valid, err = validate_connection_name(name)
             if not valid:
                 return _err(err)
-            
+
             valid, err = validate_uri(uri)
             if not valid:
                 return _err(err)
-            
-            test_result = self._do_test(db_type, uri)
+
+            # Build conn_data for test (include SSH if provided)
+            conn_data_for_test = {
+                "id": "__test__",
+                "type": db_type,
+                "uri": uri,
+                "ssh": ssh_config if (ssh_config and ssh_config.get("enabled")) else None,
+            }
+            test_result = self._do_test_with_data(conn_data_for_test)
             if not test_result["connected"]:
                 return _err(f"Connection test failed: {test_result.get('error', 'unknown error')}")
-            record = self._storage.add(name, db_type, uri)
+
+            record = self._storage.add(name, db_type, uri, color=color, group=group, ssh=ssh_config)
             return _ok(record)
         except Exception as e:
             return _err(str(e))
 
-    def update_connection(self, conn_id: str, name: str, uri: str) -> Dict:
-        """Update name and/or URI. Returns {id, name, type}."""
+    def update_connection(
+        self,
+        conn_id: str,
+        name: str,
+        uri: str,
+        color: str = "",
+        group: str = "",
+        ssh_config: Optional[Dict] = None,
+    ) -> Dict:
+        """Update connection fields. Returns {id, name, type, color, group}."""
         try:
             valid, err = validate_connection_name(name)
             if not valid:
                 return _err(err)
-            
+
             valid, err = validate_uri(uri)
             if not valid:
                 return _err(err)
-            
+
+            # If SSH password is sentinel, preserve the existing password
+            if ssh_config and ssh_config.get("password") == "__stored__":
+                existing = self._storage.get(conn_id)
+                if existing and existing.get("ssh"):
+                    ssh_config = dict(ssh_config)
+                    ssh_config["password"] = existing["ssh"].get("password", "")
+
             self._pool.close(conn_id)
-            updated = self._storage.update(conn_id, name=name, uri=uri)
+            updated = self._storage.update(
+                conn_id, name=name, uri=uri,
+                color=color, group=group, ssh=ssh_config,
+            )
             if updated is None:
                 return _err(f"Connection '{conn_id}' not found")
             return _ok(updated)
@@ -129,32 +169,86 @@ class API:
             return _ok({"connected": False, "latency_ms": 0, "error": str(e)})
 
     def test_connection_id(self, conn_id: str) -> Dict:
-        """Test an existing saved connection. Returns {connected, latency_ms, error}."""
+        """Test an existing saved connection (with SSH if configured). Returns {connected, latency_ms, error}."""
         try:
             record = self._storage.get(conn_id)
             if record is None:
                 return _err(f"Connection '{conn_id}' not found")
-            result = self._do_test(record["type"], record["uri"])
+            result = self._do_test_with_data(record)
             return _ok(result)
         except Exception as e:
             return _ok({"connected": False, "latency_ms": 0, "error": str(e)})
 
     def _do_test(self, db_type: str, uri: str) -> Dict:
         """Internal: attempt connect, measure latency, disconnect. Returns plain dict."""
-        conn = ConnectionFactory.create(db_type, uri)
+        return self._do_test_with_data({"id": "__test__", "type": db_type, "uri": uri})
+
+    def _do_test_with_data(self, conn_data: Dict) -> Dict:
+        """Internal: attempt connect via pool logic (handles SSH), measure latency, disconnect."""
+        from db.pool import ConnectionPool as _TempPool
+        temp_pool = _TempPool()
         start = time.time()
         try:
-            conn.connect()
+            conn = temp_pool.get(conn_data)
             latency_ms = int((time.time() - start) * 1000)
-            conn.disconnect()
+            temp_pool.close(conn_data["id"])
             return {"connected": True, "latency_ms": latency_ms, "error": None}
         except Exception as e:
             latency_ms = int((time.time() - start) * 1000)
-            try:
-                conn.disconnect()
-            except Exception:
-                pass
+            temp_pool.close_all()
             return {"connected": False, "latency_ms": latency_ms, "error": str(e)}
+
+    # ------------------------------------------------------------------
+    # Import / Export connections
+    # ------------------------------------------------------------------
+
+    def export_connections(self) -> Dict:
+        """Return a JSON bundle string of all connections (URIs in plaintext)."""
+        try:
+            bundle_json = self._storage.export_bundle()
+            return _ok(bundle_json)
+        except Exception as e:
+            return _err(str(e))
+
+    def import_connections(self, bundle_json: str) -> Dict:
+        """Import connections from a bundle JSON string. Returns list of added connections."""
+        try:
+            added = self._storage.import_bundle(bundle_json)
+            return _ok(added)
+        except Exception as e:
+            return _err(str(e))
+
+    def choose_import_path(self) -> Dict:
+        """Open a file picker and return the selected file path."""
+        try:
+            import webview
+            result = webview.windows[0].create_file_dialog(
+                webview.OPEN_DIALOG,
+                allow_multiple=False,
+                file_types=("DB Manager Bundle (*.dbmanager)", "JSON Files (*.json)", "All Files (*.*)")
+            )
+            if result and len(result) > 0:
+                return _ok(result[0])
+            return _ok(None)
+        except Exception as e:
+            return _err(str(e))
+
+    def read_file(self, path: str) -> Dict:
+        """Read a file and return its contents as a string."""
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                return _ok(f.read())
+        except Exception as e:
+            return _err(str(e))
+
+    def write_file(self, path: str, content: str) -> Dict:
+        """Write a string to a file."""
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(content)
+            return _ok(True)
+        except Exception as e:
+            return _err(str(e))
 
     # ------------------------------------------------------------------
     # Schema exploration
@@ -332,12 +426,13 @@ class API:
             return _ok({
                 "endpoint": cfg.get("endpoint", ""),
                 "model": cfg.get("model", "gpt-4o"),
+                "provider": cfg.get("provider", ""),
                 "has_key": bool(cfg.get("api_key_encrypted") or cfg.get("api_key")),
             })
         except Exception as e:
             return _err(str(e))
 
-    def save_ai_config(self, endpoint: str, api_key: str, model: str) -> Dict:
+    def save_ai_config(self, endpoint: str, api_key: str, model: str, provider: str = "") -> Dict:
         """Save AI config to ~/.dbmanager/ai_config.json (key encrypted if possible)."""
         try:
             os.makedirs(_CONFIG_DIR, exist_ok=True)
@@ -363,6 +458,8 @@ class API:
 
             cfg["endpoint"] = endpoint
             cfg["model"] = model
+            if provider:
+                cfg["provider"] = provider
             if api_key:
                 cfg.pop("api_key", None)
                 cfg.pop("api_key_encrypted", None)
@@ -376,6 +473,118 @@ class API:
                 pass
 
             return _ok(True)
+        except Exception as e:
+            return _err(str(e))
+
+    def scan_ai_providers(self) -> Dict:
+        """
+        Scan localhost for running AI providers (Ollama, LM Studio).
+        Returns [{id, name, endpoint, requires_key, detected}]
+        """
+        import socket
+
+        def port_open(port: int) -> bool:
+            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            s.settimeout(0.5)
+            try:
+                return s.connect_ex(("127.0.0.1", port)) == 0
+            except Exception:
+                return False
+            finally:
+                s.close()
+
+        providers = [
+            {
+                "id": "openai",
+                "name": "OpenAI",
+                "endpoint": "https://api.openai.com/v1",
+                "requires_key": True,
+                "detected": False,
+                "models": ["gpt-4o", "gpt-4o-mini", "gpt-4-turbo", "gpt-3.5-turbo"],
+            },
+            {
+                "id": "anthropic",
+                "name": "Anthropic Claude",
+                "endpoint": "https://api.anthropic.com/v1",
+                "requires_key": True,
+                "detected": False,
+                "models": ["claude-opus-4-5", "claude-sonnet-4-5", "claude-haiku-4-5-20251001"],
+            },
+            {
+                "id": "groq",
+                "name": "Groq",
+                "endpoint": "https://api.groq.com/openai/v1",
+                "requires_key": True,
+                "detected": False,
+                "models": ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "mixtral-8x7b-32768"],
+            },
+            {
+                "id": "openrouter",
+                "name": "OpenRouter",
+                "endpoint": "https://openrouter.ai/api/v1",
+                "requires_key": True,
+                "detected": False,
+                "models": ["openai/gpt-4o", "anthropic/claude-3.5-sonnet", "meta-llama/llama-3.3-70b-instruct"],
+            },
+            {
+                "id": "ollama",
+                "name": "Ollama",
+                "endpoint": "http://localhost:11434/v1",
+                "requires_key": False,
+                "detected": port_open(11434),
+                "models": [],
+            },
+            {
+                "id": "lmstudio",
+                "name": "LM Studio",
+                "endpoint": "http://localhost:1234/v1",
+                "requires_key": False,
+                "detected": port_open(1234),
+                "models": [],
+            },
+            {
+                "id": "custom",
+                "name": "Custom / Self-hosted",
+                "endpoint": "",
+                "requires_key": False,
+                "detected": False,
+                "models": [],
+            },
+        ]
+
+        # Fetch Ollama models if detected
+        for p in providers:
+            if p["detected"] and p["id"] in ("ollama", "lmstudio"):
+                try:
+                    import urllib.request
+                    base = p["endpoint"].replace("/v1", "")
+                    url = f"{base}/api/tags" if p["id"] == "ollama" else f"{base}/v1/models"
+                    with urllib.request.urlopen(url, timeout=2) as resp:
+                        data = json.loads(resp.read())
+                    if p["id"] == "ollama":
+                        p["models"] = [m["name"] for m in data.get("models", [])]
+                    else:
+                        p["models"] = [m["id"] for m in data.get("data", [])]
+                except Exception:
+                    pass
+
+        return _ok(providers)
+
+    def list_ai_models(self, provider_id: str, endpoint: str, api_key: str = "") -> Dict:
+        """Fetch available models from a provider endpoint."""
+        try:
+            import urllib.request
+            headers = {"Content-Type": "application/json"}
+            if api_key:
+                headers["Authorization"] = f"Bearer {api_key}"
+            req = urllib.request.Request(
+                f"{endpoint.rstrip('/')}/models",
+                headers=headers,
+            )
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                data = json.loads(resp.read())
+            models = [m["id"] for m in data.get("data", [])]
+            return _ok(models)
         except Exception as e:
             return _err(str(e))
 

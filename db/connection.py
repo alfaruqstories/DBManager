@@ -304,7 +304,7 @@ class DatabaseDetector:
     }
 
     @staticmethod
-    def _port_open(host: str, port: int, timeout: float = 1.0) -> bool:
+    def _port_open(host: str, port: int, timeout: float = 0.3) -> bool:
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         sock.settimeout(timeout)
         try:
@@ -317,67 +317,80 @@ class DatabaseDetector:
     @staticmethod
     def scan_local() -> List[Dict]:
         """Scan localhost for running databases, return [{type, name, uri}]."""
+        import threading
+
+        host = "127.0.0.1"
+        open_ports: List[int] = []
+        lock = threading.Lock()
+
+        def check(port):
+            if DatabaseDetector._port_open(host, port):
+                with lock:
+                    open_ports.append(port)
+
+        threads = [threading.Thread(target=check, args=(p,), daemon=True)
+                   for p in DatabaseDetector.COMMON_PORTS]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=1.0)
+
         found = []
-        seen_ports = set()  # avoid duplicates across hosts
+        for port in open_ports:
+            db_type, db_label = DatabaseDetector.COMMON_PORTS[port]
 
-        hosts = ["127.0.0.1", "localhost"]
-
-        for host in hosts:
-            for port, (db_type, db_label) in DatabaseDetector.COMMON_PORTS.items():
-                if port in seen_ports:
-                    continue
-                if not DatabaseDetector._port_open(host, port):
-                    continue
-                seen_ports.add(port)
-
-                if db_type == "mongodb":
-                    try:
-                        from pymongo import MongoClient
-                        client = MongoClient(
-                            f"mongodb://{host}:{port}/",
-                            serverSelectionTimeoutMS=2000,
-                        )
-                        dbs = [
-                            d for d in client.list_database_names()
-                            if d not in {"admin", "config", "local"}
-                        ]
-                        client.close()
-                        found.append({
-                            "type": "mongodb",
-                            "name": f"Local MongoDB (:{port})",
-                            "uri": f"mongodb://{host}:{port}",
-                            "databases": dbs,
-                        })
-                    except Exception:
-                        found.append({
-                            "type": "mongodb",
-                            "name": f"Local MongoDB (:{port})",
-                            "uri": f"mongodb://{host}:{port}",
-                        })
-                elif db_type == "postgresql":
+            if db_type == "mongodb":
+                try:
+                    from pymongo import MongoClient
+                    client = MongoClient(
+                        f"mongodb://{host}:{port}/",
+                        serverSelectionTimeoutMS=2000,
+                    )
+                    dbs = [
+                        d for d in client.list_database_names()
+                        if d not in {"admin", "config", "local"}
+                    ]
+                    client.close()
                     found.append({
-                        "type": "postgresql",
-                        "name": f"Local PostgreSQL (:{port})",
-                        "uri": f"postgresql://localhost:{port}/postgres",
+                        "type": "mongodb",
+                        "name": f"Local MongoDB (:{port})",
+                        "uri": f"mongodb://{host}:{port}",
+                        "databases": dbs,
                     })
-                elif db_type == "mysql":
+                except Exception:
                     found.append({
-                        "type": "mysql",
-                        "name": f"Local MySQL (:{port})",
-                        "uri": f"mysql+mysqlconnector://root@{host}:{port}/",
+                        "type": "mongodb",
+                        "name": f"Local MongoDB (:{port})",
+                        "uri": f"mongodb://{host}:{port}",
                     })
-                elif db_type == "redis":
-                    found.append({
-                        "type": "redis",
-                        "name": f"Local Redis (:{port})",
-                        "uri": f"redis://{host}:{port}",
-                    })
+            elif db_type == "postgresql":
+                found.append({
+                    "type": "postgresql",
+                    "name": f"Local PostgreSQL (:{port})",
+                    "uri": f"postgresql://localhost:{port}/postgres",
+                })
+            elif db_type == "mysql":
+                found.append({
+                    "type": "mysql",
+                    "name": f"Local MySQL (:{port})",
+                    "uri": f"mysql+mysqlconnector://root@{host}:{port}/",
+                })
+            elif db_type == "redis":
+                found.append({
+                    "type": "redis",
+                    "name": f"Local Redis (:{port})",
+                    "uri": f"redis://{host}:{port}",
+                })
 
-        # Also include SQLite files
-        found.extend(DatabaseDetector.scan_local_files())
+        try:
+            found.extend(DatabaseDetector.scan_local_files())
+        except Exception:
+            pass
 
-        # Also include MongoDB Compass saved connections (macOS)
-        found.extend(DatabaseDetector.scan_compass_connections())
+        try:
+            found.extend(DatabaseDetector.scan_compass_connections())
+        except Exception:
+            pass
 
         return found
 

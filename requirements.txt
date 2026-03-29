@@ -7,4 +7,6 @@ cryptography
 pandas
 openpyxl
 openai>=1.0
+paramiko>=3.0
+sshtunnel>=0.4
 pyobjc-framework-Cocoa; sys_platform == "darwin"
