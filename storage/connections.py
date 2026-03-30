@@ -13,6 +13,10 @@ from typing import Dict, List, Optional
 _CONFIG_DIR = os.path.join(os.path.expanduser("~"), ".dbmanager")
 _CONN_FILE = os.path.join(_CONFIG_DIR, "connections.json")
 _KEY_FILE = os.path.join(_CONFIG_DIR, "secret.key")
+_CRYPTO_REQUIRED_MESSAGE = (
+    "cryptography is required to store credentials securely. "
+    "Install dependencies from requirements.txt before saving secrets."
+)
 
 
 # ---------------------------------------------------------------------------
@@ -20,11 +24,11 @@ _KEY_FILE = os.path.join(_CONFIG_DIR, "secret.key")
 # ---------------------------------------------------------------------------
 
 def _get_fernet():
-    """Return a Fernet instance, generating a key if needed. Returns None if cryptography not installed."""
+    """Return a Fernet instance, generating a key if needed."""
     try:
         from cryptography.fernet import Fernet
     except ImportError:
-        return None
+        raise RuntimeError(_CRYPTO_REQUIRED_MESSAGE)
 
     os.makedirs(_CONFIG_DIR, exist_ok=True)
     if os.path.exists(_KEY_FILE):
@@ -45,14 +49,13 @@ def _get_fernet():
 
 def _encrypt(plaintext: str) -> str:
     fernet = _get_fernet()
-    if fernet is None:
-        return plaintext  # plaintext fallback
     return fernet.encrypt(plaintext.encode()).decode()
 
 
 def _decrypt(ciphertext: str) -> str:
-    fernet = _get_fernet()
-    if fernet is None:
+    try:
+        fernet = _get_fernet()
+    except RuntimeError:
         return ciphertext  # plaintext fallback
     try:
         return fernet.decrypt(ciphertext.encode()).decode()

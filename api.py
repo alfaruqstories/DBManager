@@ -437,15 +437,8 @@ class API:
         try:
             os.makedirs(_CONFIG_DIR, exist_ok=True)
 
-            # Try to encrypt the key
-            try:
-                from cryptography.fernet import Fernet
-                from storage.connections import _encrypt
-                key_stored = _encrypt(api_key)
-                key_field = "api_key_encrypted"
-            except ImportError:
-                key_stored = api_key
-                key_field = "api_key"
+            from storage.connections import _encrypt
+            key_field = "api_key_encrypted"
 
             # Load existing to preserve key if new one is blank
             cfg: Dict = {}
@@ -461,6 +454,7 @@ class API:
             if provider:
                 cfg["provider"] = provider
             if api_key:
+                key_stored = _encrypt(api_key)
                 cfg.pop("api_key", None)
                 cfg.pop("api_key_encrypted", None)
                 cfg[key_field] = key_stored

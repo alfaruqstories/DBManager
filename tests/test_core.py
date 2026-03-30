@@ -197,7 +197,7 @@ class TestValidation:
         assert not ok
 
     def test_uri_valid(self):
-        ok, _ = validate_uri("postgresql://user:pass@localhost:5432/db")
+        ok, _ = validate_uri("postgresql://localhost:5432/db")
         assert ok
 
     def test_uri_empty(self):
@@ -211,14 +211,14 @@ class TestValidation:
 
 class TestEncryption:
     def test_roundtrip(self):
-        plain = "postgresql://user:s3cr3t@localhost:5432/mydb"
+        plain = "postgresql://localhost:5432/mydb"
         enc = _encrypt(plain)
         assert enc != plain
         assert _decrypt(enc) == plain
 
     def test_different_encryptions(self):
         """Each encryption of the same string should differ (Fernet uses random IV)."""
-        plain = "my-secret"
+        plain = "unit-test-value"
         assert _encrypt(plain) != _encrypt(plain)
 
 

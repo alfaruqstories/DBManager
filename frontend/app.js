@@ -1434,7 +1434,7 @@ function autoGenerateName() {
   }
   let host = '';
   try {
-    // Parse host from URI like mongodb://user:pass@host:port/db
+    // Parse host from a URI like mongodb://host:port/db or mongodb://user@host:port/db
     const match = uri.match(/^[a-z+]+:\/\/(?:[^@]+@)?([^/:?#]+)/i);
     if (match) host = match[1];
   } catch (_) {}
