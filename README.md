@@ -31,6 +31,34 @@ A premium desktop database manager built with PyWebView. Supports 50+ databases,
 - Auto-detects local providers: Ollama, LM Studio
 - Fetches installed model list from detected local providers
 
+## Project Structure
+
+```
+DBManager/
+├── main.py              # Entry point — creates PyWebView window
+├── api.py               # Python↔JS bridge (all window.pywebview.api.* methods)
+├── tray.py              # macOS system tray icon
+├── updater.py           # Auto-update check via GitHub releases
+├── version.py           # APP_VERSION constant
+├── frontend/
+│   ├── index.html       # App shell + all modals
+│   ├── app.js           # All UI logic (vanilla JS, no framework)
+│   └── style.css        # Design system + component styles
+├── db/
+│   ├── connection.py    # DB drivers, ConnectionFactory, DatabaseDetector
+│   └── pool.py          # Connection pool with SSH tunnel support
+├── storage/
+│   └── connections.py   # Encrypted connection storage (~/.dbmanager/)
+├── ai/
+│   └── query_builder.py # Natural language → query via OpenAI-compatible API
+├── utils/
+│   ├── serializer.py    # JSON serialisation for DB results
+│   └── validation.py    # Input validation helpers
+├── tests/               # 71-test suite
+├── docs/                # Planning docs and product vision
+└── scripts/             # Build scripts, app icon assets
+```
+
 ## Quick Start
 
 ```bash
