@@ -1,0 +1,48 @@
+name: Bug report
+description: Report a reproducible problem in the desktop app
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for bugs in the supported desktop app launched with `python3 main.py`.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the bug and the expected behavior.
+      placeholder: The app did X, but I expected Y.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the exact steps needed to reproduce the issue.
+      placeholder: |
+        1. Open the app
+        2. Connect to ...
+        3. Click ...
+        4. See error
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the OS version, Python version, database type, and how you launched the app.
+      placeholder: |
+        OS:
+        Python:
+        Database:
+        Launch command:
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Paste any useful error text or add screenshots.
+      render: shell

@@ -24,6 +24,8 @@ pip-delete-this-directory.txt
 .env
 .env.local
 .secrets/
+.dbmanager/
+.claude/
 
 # OS
 .DS_Store
@@ -37,9 +39,16 @@ Connections/
 MongoData/
 DBManagerData/
 
-# Credentials
-*.json
-*.key
+# Local app secrets and exports
+connections.json
+ai_config.json
+secret.key
+*.dbmanager
+
+# Private working material
+docs/
+security_best_practices_report.md
+.emdash.json
 
 # Testing
 .pytest_cache/
